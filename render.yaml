@@ -1,0 +1,23 @@
+# Render Blueprint: Dashboard > New > Blueprint > اختار الريبو
+services:
+  - type: web
+    name: learnhub
+    runtime: python
+    plan: free
+    buildCommand: bash build.sh
+    startCommand: bash start.sh
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_SUPERUSER_USERNAME
+        value: admin
+      - key: DJANGO_SUPERUSER_PASSWORD
+        sync: false   # هيسألك عليه وقت الإنشاء
+      # رابط قاعدة بيانات Postgres مجانية دائمة (Neon / Supabase). من غيره البيانات بتتمسح مع كل إعادة تشغيل.
+      - key: DATABASE_URL
+        sync: false
