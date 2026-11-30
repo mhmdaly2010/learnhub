@@ -1,0 +1,207 @@
+"""استيراد المحتوى من ملف JSON (نفس الصيغة اللي بيستخدمها seed_content).
+
+الصيغة موثقة في README.md وفي ملف المثال courses/fixtures/example_import.json
+"""
+import json
+
+from django.db import transaction
+from django.db.models import Max
+
+from .models import Course, DiagramFrame, DialogLine, Lesson, Section, Step, Unit
+
+STEP_TYPES = {"note", "phrase", "dialog", "diagram", "code", "quiz", "build"}
+
+
+class ImportErrorList(Exception):
+    def __init__(self, errors):
+        self.errors = errors
+        super().__init__("\n".join(errors))
+
+
+def _req(obj, key, where, errors, kind=str):
+    v = obj.get(key)
+    if v in (None, "") or not isinstance(v, kind):
+        errors.append(f"{where}: الحقل «{key}» مطلوب")
+        return None
+    return v
+
+
+def validate(data):
+    """يرجّع قايمة أخطاء بالعربي (فاضية = الملف سليم). مبيلمسش قاعدة البيانات."""
+    errors = []
+    if not isinstance(data, dict) or not isinstance(data.get("sections"), list) or not data["sections"]:
+        return ["الملف لازم يكون فيه «sections» (قايمة فيها قسم واحد على الأقل)"]
+    for si, s in enumerate(data["sections"], 1):
+        w = f"القسم #{si}"
+        if not isinstance(s, dict):
+            errors.append(f"{w}: لازم يكون كائن {{}}")
+            continue
+        _req(s, "id", w, errors)
+        exists = Section.objects.filter(slug=s.get("id")).exists()
+        if not exists:
+            _req(s, "name", w, errors)
+        for ci, c in enumerate(s.get("courses", []), 1):
+            w2 = f"{w} / كورس #{ci}"
+            if not isinstance(c, dict):
+                errors.append(f"{w2}: لازم يكون كائن {{}}")
+                continue
+            _req(c, "id", w2, errors)
+            if not Course.objects.filter(section__slug=s.get("id"), slug=c.get("id")).exists():
+                _req(c, "name", w2, errors)
+            for ui, u in enumerate(c.get("units", []), 1):
+                w3 = f"{w2} / وحدة #{ui}"
+                _req(u, "title", w3, errors)
+                for li, l in enumerate(u.get("lessons", []), 1):
+                    w4 = f"{w3} / درس #{li}"
+                    _req(l, "id", w4, errors)
+                    _req(l, "title", w4, errors)
+                    for ti, st in enumerate(l.get("steps", []), 1):
+                        _validate_step(st, f"{w4} / خطوة #{ti}", errors)
+    return errors
+
+
+def _validate_step(st, w, errors):
+    if not isinstance(st, dict) or st.get("type") not in STEP_TYPES:
+        errors.append(f"{w}: «type» لازم يكون واحد من: {', '.join(sorted(STEP_TYPES))}")
+        return
+    t = st["type"]
+    if t == "note" and not (st.get("title") or st.get("text")):
+        errors.append(f"{w}: الشرح محتاج «title» أو «text»")
+    elif t == "phrase":
+        _req(st, "t", w, errors)
+        _req(st, "a", w, errors)
+    elif t == "dialog":
+        lines = st.get("lines")
+        if not lines or not all(isinstance(x, list) and len(x) >= 2 and x[0] in ("A", "B") for x in lines):
+            errors.append(f"{w}: «lines» قايمة من [\"A\" أو \"B\", الجملة, الترجمة]")
+    elif t == "diagram":
+        nodes, frames = st.get("nodes"), st.get("frames")
+        if not isinstance(nodes, list) or len(nodes) < 2:
+            errors.append(f"{w}: «nodes» لازم عنصرين على الأقل")
+        elif not isinstance(frames, list) or not frames:
+            errors.append(f"{w}: «frames» لازم خطوة واحدة على الأقل")
+        else:
+            for fi, f in enumerate(frames, 1):
+                if not isinstance(f, dict) or not f.get("text") or not isinstance(f.get("hl"), list) \
+                        or not all(isinstance(i, int) and 0 <= i < len(nodes) for i in f["hl"]):
+                    errors.append(f"{w} / frame #{fi}: «text» مطلوب و«hl» أرقام عناصر من 0 إلى {len(nodes) - 1}")
+    elif t == "code":
+        _req(st, "code", w, errors)
+    elif t == "quiz":
+        opts = st.get("opts")
+        _req(st, "q", w, errors)
+        if not isinstance(opts, list) or len(opts) < 2:
+            errors.append(f"{w}: «opts» خيارين على الأقل")
+        elif not isinstance(st.get("ans"), int) or not 0 <= st["ans"] < len(opts):
+            errors.append(f"{w}: «ans» رقم الإجابة الصحيحة يبدأ من 0 (0 = الخيار الأول)")
+    elif t == "build":
+        _req(st, "prompt", w, errors)
+        _req(st, "answer", w, errors)
+
+
+def _next_order(qs):
+    m = qs.aggregate(m=Max("order"))["m"]
+    return 0 if m is None else m + 1
+
+
+@transaction.atomic
+def import_data(data, update=False, reset=False, dry_run=False):
+    """يستورد. update=اكتب فوق الموجود، reset=امسح كل شيء الأول، dry_run=جرّب وارجع."""
+    errors = validate(data)
+    if errors:
+        raise ImportErrorList(errors)
+    if reset:
+        Section.objects.all().delete()
+    n = {"sections": 0, "courses": 0, "lessons": 0, "steps": 0, "skipped": 0}
+    for si, s in enumerate(data["sections"]):
+        sec = Section.objects.filter(slug=s["id"]).first()
+        sdef = dict(name=s.get("name"), icon=s.get("icon", "📘"), description=s.get("desc", ""))
+        if s.get("published") is not None:
+            sdef["is_published"] = bool(s["published"])
+        if sec is None:
+            sec = Section.objects.create(slug=s["id"], order=_next_order(Section.objects.all()), **{k: v for k, v in sdef.items() if v is not None})
+            n["sections"] += 1
+        elif update:
+            sec.name = s.get("name") or sec.name
+            if "icon" in s:
+                sec.icon = s["icon"]
+            if "desc" in s:
+                sec.description = s["desc"]
+            if "published" in s:
+                sec.is_published = bool(s["published"])
+            sec.save()
+        for c in s.get("courses", []):
+            course = Course.objects.filter(section=sec, slug=c["id"]).first()
+            cdef = dict(name=c.get("name"), badge=c.get("badge"), color=c.get("color"), speech_lang=c.get("speech"),
+                        description=c.get("desc"), native_name=c.get("native"),
+                        coming_soon=bool(c["soon"]) if "soon" in c else None,
+                        is_published=bool(c["published"]) if "published" in c else None)
+            cdef = {k: v for k, v in cdef.items() if v is not None}
+            if cdef.get("native_name") == cdef.get("name"):
+                cdef["native_name"] = ""
+            if course is None:
+                course = Course.objects.create(section=sec, slug=c["id"], order=_next_order(sec.courses.all()), **cdef)
+                n["courses"] += 1
+            elif update:
+                for k, v in cdef.items():
+                    setattr(course, k, v)
+                course.save()
+            for u in c.get("units", []):
+                unit = Unit.objects.filter(course=course, title=u["title"]).first()
+                if unit is None:
+                    unit = Unit.objects.create(course=course, title=u["title"], order=_next_order(course.units.all()))
+                for l in u.get("lessons", []):
+                    lesson = Lesson.objects.filter(unit__course=course, slug=l["id"]).first()
+                    if lesson and not update:
+                        n["skipped"] += 1
+                        continue
+                    if lesson is None:
+                        lesson = Lesson(unit=unit, order=_next_order(unit.lessons.all()), slug=l["id"])
+                    lesson.unit, lesson.title, lesson.description = unit, l["title"], l.get("desc", "")
+                    if "published" in l:
+                        lesson.is_published = bool(l["published"])
+                    lesson.save()
+                    lesson.steps.all().delete()
+                    n["lessons"] += 1
+                    for oi, st in enumerate(l.get("steps", [])):
+                        _make_step(lesson, oi, st)
+                        n["steps"] += 1
+    if dry_run:
+        transaction.set_rollback(True)
+    return n
+
+
+def _make_step(lesson, order, st):
+    t = st["type"]
+    step = Step(lesson=lesson, order=order, type=t)
+    if t == "note":
+        step.title, step.text = st.get("title", ""), st.get("text", "")
+    elif t == "phrase":
+        step.target, step.pronunciation, step.meaning, step.text = st["t"], st.get("p", ""), st["a"], st.get("note") or ""
+        step.dots = st.get("n")
+    elif t == "code":
+        step.title, step.code, step.output, step.text = st.get("title", ""), st["code"], st.get("out") or "", st.get("text") or ""
+    elif t == "quiz":
+        step.question, step.options, step.correct_option, step.explanation = st["q"], "\n".join(st["opts"]), st["ans"] + 1, st.get("why", "")
+    elif t == "build":
+        step.build_prompt, step.build_answer, step.build_extra = st["prompt"], st["answer"], " ".join(st.get("extra", []))
+    elif t == "diagram":
+        step.title, step.diagram_nodes = st.get("title", ""), "\n".join(st["nodes"])
+    step.save()
+    if t == "dialog":
+        for i, ln in enumerate(st["lines"]):
+            DialogLine.objects.create(step=step, order=i, speaker=ln[0], text=ln[1], translation=ln[2] if len(ln) > 2 else "")
+    if t == "diagram":
+        for i, f in enumerate(st["frames"]):
+            DiagramFrame.objects.create(step=step, order=i, highlight=",".join(str(x + 1) for x in f["hl"]), text=f["text"])
+
+
+def load_text(text):
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as e:
+        raise ImportErrorList([f"الملف مش JSON سليم: سطر {e.lineno}، عمود {e.colno}: {e.msg}"])
+
+
+def summary(n):
+    return "%(sections)d أقسام جديدة، %(courses)d كورسات جديدة، %(lessons)d درس، %(steps)d خطوة (اتخطّى %(skipped)d درس موجود)" % n
