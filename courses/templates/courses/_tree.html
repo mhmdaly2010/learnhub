@@ -1,0 +1,36 @@
+<aside class="tree" aria-label="محتوى الكورس">
+  <div class="tree-head">
+    <span class="t">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h6l2 2h10v10H3z"/></svg>
+      المحتوى
+    </span>
+    <span class="n">{{ tree.total }} درس</span>
+  </div>
+
+  <div class="tree-list">
+    {% for s in tree.sections %}
+    <div class="sec {% if s.open %}open{% endif %}" data-keys="{% for l in s.lessons %}{{ l.key }}{% if not forloop.last %},{% endif %}{% endfor %}">
+      <button class="sec-btn" type="button" aria-expanded="{{ s.open|yesno:'true,false' }}">
+        <svg class="caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 4.5 6 8.5 10 4.5"/></svg>
+        <span class="sq" style="--c:{{ s.color }}">{{ forloop.counter }}</span>
+        <span class="nm">{{ s.obj.name }}</span>
+        <span class="ct"><b class="done-n">0</b>/{{ s.count }}</span>
+      </button>
+      <div class="sec-body">
+        {% for l in s.lessons %}
+        <a class="les-link {% if l.key == tree.active_key %}on{% endif %}" href="{{ l.url }}" data-key="{{ l.key }}">
+          <span class="dot"></span><span>{{ l.title }}</span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% empty %}
+    <p style="color:var(--muted);font-size:12px;padding:6px">مفيش محتوى لسه.</p>
+    {% endfor %}
+  </div>
+
+  <div class="tree-progress" role="button" tabindex="0" data-progress-card>
+    <span>تقدّمك</span>
+    <b dir="ltr"><span id="done-total-2">0</span> / {{ tree.total }}</b>
+  </div>
+</aside>
