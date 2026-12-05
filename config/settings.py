@@ -107,6 +107,7 @@ DATA_UPLOAD_MAX_NUMBER_FILES = 500
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "home"
 LOGOUT_REDIRECT_URL = "login"
+ALLOW_REGISTRATION = env_bool("ALLOW_REGISTRATION", False)
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],

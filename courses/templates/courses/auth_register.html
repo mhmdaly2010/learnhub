@@ -9,6 +9,7 @@
       <p>{{ ui.auth_register_sub }}</p>
     </div>
 
+    {% if allow_registration %}
     {% if form.non_field_errors %}
     <div class="auth-errors" role="alert">
       {% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}
@@ -56,6 +57,14 @@
       <span>{{ ui.auth_have_account }}</span>
       <a href="{% url 'login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">{{ ui.auth_login_link }}</a>
     </div>
+    {% else %}
+    <div class="auth-errors" role="alert">
+      <p>{{ ui.auth_register_disabled }}</p>
+    </div>
+    <div class="auth-foot">
+      <a href="{% url 'login' %}">{{ ui.auth_login_link }}</a>
+    </div>
+    {% endif %}
   </section>
 </main>
 {% endblock %}

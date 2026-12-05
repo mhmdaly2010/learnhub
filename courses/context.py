@@ -1,3 +1,5 @@
+from django.conf import settings
+
 from .i18n import OTHER_LANGS, UI, UI_JS, get_lang
 from .models import LessonProgress
 
@@ -31,4 +33,5 @@ def ui(request):
         "ui_js": UI_JS[lang],
         "user_progress_keys": progress_keys,
         "user_progress_id": progress_uid,
+        "allow_registration": getattr(settings, "ALLOW_REGISTRATION", False),
     }

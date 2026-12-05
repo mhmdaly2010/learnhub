@@ -1,6 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from .models import Course, Lesson, LessonProgress, Section, Step
 
@@ -659,10 +659,20 @@ class AuthTests(TestCase):
         for url in ["/api/search/?q=HTTP", "/api/search-index/", "/api/progress/"]:
             self.assertEqual(self.client.get(url).status_code, 401, url)
 
-        self.assertEqual(self.client.get("/login/").status_code, 200)
-        self.assertEqual(self.client.get("/register/").status_code, 200)
+        login_page = self.client.get("/login/")
+        self.assertEqual(login_page.status_code, 200)
+        self.assertNotContains(login_page, 'href="/register/"')
+        reg_get = self.client.get("/register/")
+        self.assertEqual(reg_get.status_code, 403)
+        reg_post = self.client.post("/register/", {
+            "username": "blocked", "email": "blocked@example.com",
+            "password1": "StrongPass123!", "password2": "StrongPass123!",
+        })
+        self.assertEqual(reg_post.status_code, 403)
+        self.assertFalse(get_user_model().objects.filter(username="blocked").exists())
         self.assertEqual(self.client.get("/lang/en/", {"next": "/login/"}).status_code, 302)
 
+    @override_settings(ALLOW_REGISTRATION=True)
     def test_register_login_logout_flow(self):
         U = get_user_model()
         # Password mismatch & weak password

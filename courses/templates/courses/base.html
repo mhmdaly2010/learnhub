@@ -99,7 +99,9 @@ var w=innerWidth;document.documentElement.setAttribute('data-layout',w>=1180?'de
   {% else %}
     <div class="auth-links">
       <a class="lang__btn" href="{% url 'login' %}">{{ ui.nav_login }}</a>
+      {% if allow_registration %}
       <a class="btn-pop auth-cta" href="{% url 'register' %}">{{ ui.nav_register }}</a>
+      {% endif %}
     </div>
   {% endif %}
 </header>

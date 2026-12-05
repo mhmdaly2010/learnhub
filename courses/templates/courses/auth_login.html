@@ -39,10 +39,12 @@
       <button class="btn-pop auth-submit" type="submit">{{ ui.auth_login_btn }}</button>
     </form>
 
+    {% if allow_registration %}
     <div class="auth-foot">
       <span>{{ ui.auth_no_account }}</span>
       <a href="{% url 'register' %}{% if next %}?next={{ next|urlencode }}{% endif %}">{{ ui.auth_create_link }}</a>
     </div>
+    {% endif %}
   </section>
 </main>
 {% endblock %}

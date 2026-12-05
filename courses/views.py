@@ -1,5 +1,6 @@
 import json
 
+from django.conf import settings
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.db.models import Prefetch, Q
@@ -141,6 +142,8 @@ def login_view(request):
 def register_view(request):
     if request.user.is_authenticated:
         return redirect(_safe_next(request, "/"))
+    if not getattr(settings, "ALLOW_REGISTRATION", False):
+        return render(request, "courses/auth_register.html", {"form": None, "next": ""}, status=403)
     lang = get_lang(request)
     nxt = _safe_next(request, "")
     if request.method == "POST":
