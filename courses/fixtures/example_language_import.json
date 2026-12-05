@@ -1,0 +1,313 @@
+{
+ "version": 1,
+ "sections": [
+  {
+   "id": "lang",
+   "name": "اللغات",
+   "name_en": "Languages",
+   "icon": "🗣️",
+   "desc": "كورسات لغات بمسرح تفاعلي.",
+   "desc_en": "Language courses with an interactive stage.",
+   "courses": [
+    {
+     "id": "es",
+     "name": "الإسباني للمبتدئين",
+     "name_en": "Spanish for beginners",
+     "native": "Español",
+     "badge": "ES",
+     "color": "#c2410c",
+     "desc": "مثال صغير بكورس لغة: المسرح التفاعلي وكل أنواع خطواته.",
+     "desc_en": "A small language-course example: the interactive stage and all its step types.",
+     "speech": "es-ES",
+     "mode": "interactive",
+     "units": [
+      {
+       "title": "الوحدة ١: أول كلمات",
+       "title_en": "Unit 1: First words",
+       "lessons": [
+        {
+         "id": "hola",
+         "title": "التحيات",
+         "title_en": "Greetings",
+         "desc": "تسلم وتشكر وتودّع.",
+         "desc_en": "Greet, thank and say goodbye.",
+         "steps": [
+          {
+           "type": "note",
+           "title": "إمتى تقول إيه",
+           "title_en": "When to say what",
+           "text": "التحية بتتغير حسب الوقت:\n- الصبح: buenos días\n- بعد الضهر: buenas tardes\n- بالليل: buenas noches\n\nالفرق عن العربي إن التحية مرتبطة بالساعة، مش بكلمة واحدة طول اليوم.",
+           "text_en": "The greeting changes with the time of day:\n- Morning: buenos días\n- Afternoon: buenas tardes\n- Night: buenas noches",
+           "chapter": "idea"
+          },
+          {
+           "type": "table",
+           "title": "التحيات في جدول",
+           "title_en": "Greetings in a table",
+           "head": [
+            "الوقت",
+            "التحية",
+            "المعنى"
+           ],
+           "head_en": [
+            "Time",
+            "Greeting",
+            "Meaning"
+           ],
+           "rows": [
+            [
+             "الصبح",
+             "buenos días",
+             "صباح الخير"
+            ],
+            [
+             "بعد الضهر",
+             "buenas tardes",
+             "مساء الخير (بعد الضهر)"
+            ],
+            [
+             "بالليل",
+             "buenas noches",
+             "مساء الخير / تصبح على خير"
+            ]
+           ],
+           "rows_en": [
+            [
+             "Morning",
+             "buenos días",
+             "Good morning"
+            ],
+            [
+             "Afternoon",
+             "buenas tardes",
+             "Good afternoon"
+            ],
+            [
+             "Night",
+             "buenas noches",
+             "Good evening / good night"
+            ]
+           ],
+           "text": "نفس الجدول اللي في اللوحة الجانبية، بس منسّق عشان تحفظه بسرعة.",
+           "text_en": "The same table, formatted so it is easy to memorise."
+          },
+          {
+           "type": "flashcards",
+           "title": "بطاقات سريعة",
+           "title_en": "Quick cards",
+           "cards": [
+            [
+             "hola",
+             "أهلاً",
+             "أو-لا"
+            ],
+            [
+             "gracias",
+             "شكراً",
+             "جراسياس"
+            ],
+            [
+             "adiós",
+             "مع السلامة",
+             "أديوس"
+            ],
+            [
+             "por favor",
+             "لو سمحت",
+             "بور فابور"
+            ]
+           ],
+           "cards_en": [
+            [
+             "hola",
+             "Hello",
+             "OH-lah"
+            ],
+            [
+             "gracias",
+             "Thank you",
+             "GRAH-syas"
+            ],
+            [
+             "adiós",
+             "Goodbye",
+             "ah-DYOS"
+            ],
+            [
+             "por favor",
+             "Please",
+             "por fah-VOR"
+            ]
+           ]
+          },
+          {
+           "type": "phrase",
+           "t": "Buenos días, ¿cómo estás?",
+           "p": "بوينوس دياس، كومو إستاس",
+           "a": "صباح الخير، إزيك؟",
+           "p_en": "BWEH-nos DEE-as, KOH-mo es-TAS",
+           "a_en": "Good morning, how are you?",
+           "note": "بعد buenos días بنسأل بـ ¿cómo estás?",
+           "note_en": "buenos días is followed by ¿cómo estás?"
+          },
+          {
+           "type": "dialog",
+           "lines": [
+            [
+             "A",
+             "Buenos días, ¿cómo estás?",
+             "صباح الخير، إزيك؟",
+             "Good morning, how are you?"
+            ],
+            [
+             "B",
+             "Muy bien, gracias. ¿Y tú?",
+             "كويس جداً، شكراً. وانت؟",
+             "Very well, thanks. And you?"
+            ],
+            [
+             "A",
+             "Bien, gracias. Hasta luego.",
+             "كويس، شكراً. أشوفك بعدين.",
+             "Fine, thanks. See you later."
+            ]
+           ]
+          },
+          {
+           "type": "match",
+           "title": "وصّل الكلمة بمعناها",
+           "title_en": "Match the word with its meaning",
+           "pairs": [
+            [
+             "hola",
+             "أهلاً"
+            ],
+            [
+             "gracias",
+             "شكراً"
+            ],
+            [
+             "adiós",
+             "مع السلامة"
+            ],
+            [
+             "por favor",
+             "لو سمحت"
+            ]
+           ],
+           "pairs_en": [
+            [
+             "hola",
+             "Hello"
+            ],
+            [
+             "gracias",
+             "Thank you"
+            ],
+            [
+             "adiós",
+             "Goodbye"
+            ],
+            [
+             "por favor",
+             "Please"
+            ]
+           ]
+          },
+          {
+           "type": "gap",
+           "title": "كمّل الجملة",
+           "title_en": "Complete the sentence",
+           "text": "Buenos ___ , señor.\n___ , me llamo Ali.\nHasta ___ .",
+           "text_en": "Buenos ___ , señor.\n___ , me llamo Ali.\nHasta ___ .",
+           "answer": "días\nHola\nluego",
+           "note": "الفراغ الأول تحية الصبح، والتاني تحية عامة، والتالت في الوداع.",
+           "note_en": "The first gap is the morning greeting, the second a general hello, the third is in the goodbye."
+          },
+          {
+           "type": "build",
+           "prompt": "رتّب الجملة: صباح الخير، إزيك؟",
+           "prompt_en": "Arrange: Good morning, how are you?",
+           "answer": "Buenos días cómo estás",
+           "extra": [
+            "gracias",
+            "tardes"
+           ]
+          },
+          {
+           "type": "quiz",
+           "q": "إزاي تقول «شكراً» بالإسباني؟",
+           "q_en": "How do you say “thank you” in Spanish?",
+           "opts": [
+            "gracias",
+            "hola",
+            "adiós"
+           ],
+           "opts_en": [
+            "gracias",
+            "hola",
+            "adiós"
+           ],
+           "ans": 0,
+           "why": "gracias هي الشكر، وhola تحية، وadiós وداع.",
+           "why_en": "gracias means thank you, hola is hello, adiós is goodbye."
+          },
+          {
+           "type": "timeline",
+           "title": "التحية على مدار اليوم",
+           "title_en": "Greetings across the day",
+           "items": [
+            [
+             "الصبح",
+             "buenos días — من الفجر لحد الضهر."
+            ],
+            [
+             "بعد الضهر",
+             "buenas tardes — من الضهر لحد المغرب."
+            ],
+            [
+             "بالليل",
+             "buenas noches — بعد المغرب، وللنوم كمان."
+            ],
+            [
+             "الوداع",
+             "adiós أو hasta luego — أي وقت."
+            ]
+           ],
+           "items_en": [
+            [
+             "Morning",
+             "buenos días — from sunrise to noon."
+            ],
+            [
+             "Afternoon",
+             "buenas tardes — from noon to sunset."
+            ],
+            [
+             "Night",
+             "buenas noches — after sunset, and for bedtime."
+            ],
+            [
+             "Goodbye",
+             "adiós or hasta luego — any time."
+            ]
+           ]
+          },
+          {
+           "type": "note",
+           "title": "ملخص",
+           "title_en": "Cheat sheet",
+           "text": "hola · buenos días · buenas tardes · buenas noches · gracias · por favor · adiós · hasta luego.",
+           "text_en": "hola · buenos días · buenas tardes · buenas noches · gracias · por favor · adiós · hasta luego.",
+           "chapter": "review"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

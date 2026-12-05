@@ -446,3 +446,184 @@ class ImportTests(TestCase):
             call_command("import_content", str(root), verbosity=0)
             self.assertTrue(Lesson.objects.filter(slug="request-response").exists())
             self.assertTrue(Lesson.objects.filter(slug="grid").exists())
+
+
+LANG_IMPORT = {
+    "version": 1,
+    "sections": [
+        {
+            "id": "lang",
+            "name": "اللغات",
+            "name_en": "Languages",
+            "icon": "🗣️",
+            "courses": [
+                {
+                    "id": "es",
+                    "name": "الإسباني",
+                    "name_en": "Spanish",
+                    "badge": "ES",
+                    "color": "#c2410c",
+                    "speech": "es-ES",
+                    "mode": "interactive",
+                    "units": [
+                        {
+                            "title": "الوحدة ١: البداية",
+                            "title_en": "Unit 1: Start",
+                            "lessons": [
+                                {
+                                    "id": "hola",
+                                    "title": "التحيات",
+                                    "title_en": "Greetings",
+                                    "steps": [
+                                        {
+                                            "type": "note",
+                                            "title": "إزاي بتسلّم",
+                                            "title_en": "How you greet",
+                                            "text": "قواعد:\n- الصبح: buenos días\n- بالليل: buenas noches",
+                                            "text_en": "Rules:\n- Morning: buenos días\n- Night: buenas noches",
+                                        },
+                                        {
+                                            "type": "flashcards",
+                                            "title": "بطاقات التحيات",
+                                            "title_en": "Greeting cards",
+                                            "cards": [["hola", "أهلاً", "لو-لا"], ["gracias", "شكراً", "جراسياس"]],
+                                            "cards_en": [["hola", "Hello", "OH-lah"], ["gracias", "Thank you", "GRAH-syas"]],
+                                        },
+                                        {
+                                            "type": "gap",
+                                            "title": "كمّل الجملة",
+                                            "title_en": "Complete the sentence",
+                                            "text": "Buenos ___ , señor.\n___ , me llamo Ali.",
+                                            "text_en": "Buenos ___ , señor.\n___ , me llamo Ali.",
+                                            "answer": "días\nHola",
+                                            "note": "الفراغ الأول تحية الصبح.",
+                                            "note_en": "The first gap is the morning greeting.",
+                                        },
+                                        {
+                                            "type": "match",
+                                            "title": "وصّل",
+                                            "title_en": "Match",
+                                            "pairs": [["hola", "أهلاً"], ["gracias", "شكراً"], ["adiós", "مع السلامة"]],
+                                            "pairs_en": [["hola", "Hello"], ["gracias", "Thank you"], ["adiós", "Goodbye"]],
+                                        },
+                                        {
+                                            "type": "table",
+                                            "title": "تصريف ser",
+                                            "title_en": "ser conjugation",
+                                            "head": ["الضمير", "ser"],
+                                            "head_en": ["Pronoun", "ser"],
+                                            "rows": [["yo", "soy"], ["tú", "eres"], ["él", "es"]],
+                                            "rows_en": [["yo", "soy"], ["tú", "eres"], ["él", "es"]],
+                                        },
+                                        {
+                                            "type": "timeline",
+                                            "title": "خط زمني",
+                                            "title_en": "Timeline",
+                                            "items": [["دلوقتي", "الحدث الحالي"], ["بعدين", "الحدث الجاي"]],
+                                            "items_en": [["Now", "The current event"], ["Later", "The next event"]],
+                                        },
+                                        {
+                                            "type": "build",
+                                            "prompt": "رتّب: أنا من مصر",
+                                            "prompt_en": "Arrange: I am from Egypt",
+                                            "answer": "soy de Egipto",
+                                            "extra": ["eres"],
+                                        },
+                                    ],
+                                }
+                            ],
+                        }
+                    ],
+                }
+            ],
+        }
+    ],
+}
+
+
+class InteractiveStageTests(TestCase):
+    """المسرح التفاعلي لكورسات اللغات: الوضع، الأنواع الجديدة، والتوافق مع القديم."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from .importer import import_data
+        import_data(LANG_IMPORT)
+
+    def test_course_mode_and_old_courses_unchanged(self):
+        course = Course.objects.get(section__slug="lang", slug="es")
+        self.assertEqual(course.stage_mode, "interactive")
+        self.assertEqual(course.speech_lang, "es-ES")
+        call_command("seed_content", verbosity=0)
+        for c in Course.objects.exclude(pk=course.pk):
+            self.assertEqual(c.stage_mode, "diagram", c.slug)
+
+    def test_payload_of_new_step_types(self):
+        les = Lesson.objects.get(slug="hola")
+        d = self.client.get(f"/api/lessons/{les.id}/").json()
+        self.assertEqual(d["mode"], "interactive")
+        by_type = {s["type"]: s for s in d["steps"]}
+        self.assertEqual(by_type["flashcards"]["cards"][0], ["hola", "أهلاً", "لو-لا"])
+        self.assertEqual(by_type["gap"]["sentences"][0], "Buenos ___ , señor.")
+        self.assertEqual(by_type["gap"]["answers"], [["días"], ["Hola"]])
+        self.assertEqual(len(by_type["match"]["pairs"]), 3)
+        self.assertEqual(by_type["table"]["head"], ["الضمير", "ser"])
+        self.assertEqual(by_type["table"]["rows"][1], ["tú", "eres"])
+        self.assertEqual(by_type["timeline"]["items"][1], ["بعدين", "الحدث الجاي"])
+        self.assertEqual(by_type["build"]["answer"], "soy de Egipto")
+
+    def test_english_twins_used_for_lang_en(self):
+        les = Lesson.objects.get(slug="hola")
+        d = self.client.get(f"/api/lessons/{les.id}/?lang=en").json()
+        by_type = {s["type"]: s for s in d["steps"]}
+        self.assertEqual(by_type["flashcards"]["cards"][1], ["gracias", "Thank you", "GRAH-syas"])
+        self.assertEqual(by_type["match"]["pairs"][0], ["hola", "Hello"])
+        self.assertEqual(by_type["table"]["head"], ["Pronoun", "ser"])
+        self.assertEqual(by_type["timeline"]["items"][0], ["Now", "The current event"])
+
+    def test_lesson_page_carries_mode(self):
+        les = Lesson.objects.get(slug="hola")
+        r = self.client.get(les.get_absolute_url())
+        self.assertEqual(r.status_code, 200)
+        data = r.context["data"]
+        self.assertEqual(data["mode"], "interactive")
+        self.assertEqual(data["lesson"]["exercises"], 3)  # gap + match + build
+
+    def test_validation_rejects_bad_new_steps(self):
+        from .importer import ImportErrorList, import_data
+        bad = {
+            "sections": [{
+                "id": "x", "name": "قسم", "courses": [{
+                    "id": "c", "name": "كورس", "mode": "weird",
+                    "units": [{"title": "وحدة", "lessons": [{
+                        "id": "l", "title": "درس",
+                        "steps": [
+                            {"type": "flashcards", "cards": [["واحد"]]},
+                            {"type": "gap", "text": "بلا فراغ", "answer": "x"},
+                            {"type": "gap", "text": "a ___\nb ___", "answer": "واحد"},
+                            {"type": "match", "pairs": [["واحد", "١"]]},
+                            {"type": "table", "head": ["عمود"], "rows": [["قيمة"]]},
+                            {"type": "timeline", "items": [["عنصر"]]},
+                        ],
+                    }]}],
+                }],
+            }],
+        }
+        with self.assertRaises(ImportErrorList) as ctx:
+            import_data(bad)
+        text = "\n".join(ctx.exception.errors)
+        self.assertIn("mode", text)
+        self.assertIn("cards", text)
+        self.assertIn("___", text)
+        self.assertIn("عدد الإجابات", text)
+        self.assertIn("pairs", text)
+        self.assertIn("head", text)
+        self.assertIn("items", text)
+        self.assertFalse(Course.objects.filter(slug="c").exists())
+
+    def test_old_import_without_mode_stays_diagram(self):
+        from .importer import import_data
+        import json
+        from pathlib import Path
+        data = json.loads((Path(__file__).parent / "fixtures" / "example_import.json").read_text(encoding="utf-8"))
+        import_data(data)
+        self.assertEqual(Course.objects.get(slug="http").stage_mode, "diagram")

@@ -2,6 +2,11 @@
    player.js — مشغّل الدرس: مسرح متحرك + عدّادات + شريط خطوات +
    لوحة شرح (شارة، فكرة أساسية، إيه اللي اتغيّر، قراءة بصوت عالي)
    + أهداف الدرس، والتقدّم محفوظ في المتصفح. الرابط: #/رقم-الخطوة
+
+   المسرح ليه وضعين (بييجي من الكورس في D.mode):
+   - «رسم متحرك» diagram: مسرح الرسم للبرمجة والتقنية (زي الأول بالظبط).
+   - «تفاعلي» interactive: كورسات اللغات — بطاقات بتتقلب، ترتيب جملة
+     بالسحب، إكمال فراغ، توصيل، جداول منظمة، وخط زمني بيتحرك مع الخطوات.
    ============================================================ */
 (function () {
   'use strict';
@@ -15,6 +20,39 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const ic = (name, size, cls) => `<svg class="i ${cls || ''}" width="${size || 14}" height="${size || 14}"><use href="#i-${name}"/></svg>`;
   const rich = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\{\{([^}]+)\}\}/g, '<span class="term">$1</span>');
+  const canSay = (txt) => 'speechSynthesis' in window && !!txt;
+  const sayBtn = (txt) => (canSay(txt) ? `<button class="say-mini" data-say="${esc(txt)}" type="button" aria-label="${esc(T.listen)}">${ic('speak', 12)}</button>` : '');
+  const isRow = (l) => (l.match(/\|/g) || []).length >= 2 || /\s\|\s/.test(l);
+  const isBullet = (l) => /^\s*[-•*]\s+/.test(l);
+  /* نص عادي أو منسّق: فقرات + قوايم نقط + جداول بخطوط | — كل ده اختياري */
+  function blocksHtml(text) {
+    const lines = String(text == null ? '' : text).split(/\r?\n/);
+    const out = [];
+    let i = 0;
+    while (i < lines.length) {
+      const raw = lines[i].trim();
+      if (!raw) { i++; continue; }
+      if (isRow(raw)) {
+        const rows = [];
+        while (i < lines.length && isRow(lines[i].trim())) { rows.push(lines[i].trim()); i++; }
+        const cells = (r) => r.replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+        let head = null, body = rows;
+        if (rows.length >= 2 && /^[\s|:-]+$/.test(rows[1])) { head = rows[0]; body = rows.slice(2); }
+        out.push(`<div class="datatable-wrap"><table class="datatable">${head ? `<thead><tr>${cells(head).map((c) => `<th>${rich(c)}</th>`).join('')}</tr></thead>` : ''}<tbody>${body.map((r) => `<tr>${cells(r).map((c) => `<td>${rich(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
+        continue;
+      }
+      if (isBullet(raw)) {
+        const items = [];
+        while (i < lines.length && isBullet(lines[i].trim())) { items.push(lines[i].trim().replace(/^\s*[-•*]\s+/, '')); i++; }
+        out.push(`<ul class="bullets">${items.map((t) => `<li>${rich(t)}</li>`).join('')}</ul>`);
+        continue;
+      }
+      if (/^###\s+/.test(raw)) { out.push(`<h4 class="block-h">${rich(raw.replace(/^###\s+/, ''))}</h4>`); i++; continue; }
+      out.push(`<p>${rich(raw)}</p>`);
+      i++;
+    }
+    return out.join('');
+  }
 
   const KEY = 'ls-progress-v1';
   let store = {};
@@ -22,9 +60,10 @@
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
   const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} return null; };
 
+  const MODE = D.mode === 'interactive' ? 'interactive' : 'diagram';
   const steps = D.steps.concat([{ type: 'summary' }]);
   const N = steps.length;
-  const exercises = D.steps.filter((s) => s.type === 'quiz' || s.type === 'build').length;
+  const exercises = D.steps.filter((s) => ['quiz', 'build', 'gap', 'match'].indexOf(s.type) >= 0).length;
   const rtl = root.getAttribute('dir') === 'rtl';
   const i18nEl = $('ui-i18n');
   const T = Object.assign({
@@ -49,6 +88,20 @@
     check: 'تحقق',
     buildOk: '✓ تمام! الجملة: ',
     buildBad: '✗ الترتيب مش مظبوط، جرّب تاني.',
+    noteKicker: 'شرح',
+    cardsKicker: 'بطاقات',
+    cardFront: 'الوش',
+    cardBack: 'الضهر',
+    flip: 'اقلب البطاقة',
+    gapKicker: 'كمّل الفراغ',
+    gapOk: '✓ تمام، الفراغات صح.',
+    gapBad: '✗ في فراغ مش مظبوط، جرّب تاني.',
+    matchKicker: 'وصّل كل كلمة بمعناها',
+    matchOk: '✓ التوصيل كله صح.',
+    matchBad: '✗ مش صح، جرّب تاني.',
+    tableKicker: 'جدول',
+    timelineKicker: 'خط زمني',
+    typeHere: 'اكتب هنا',
     summaryTitle: 'خلصت الدرس',
     firstTry: 'إجابات صح من أول مرة',
     score: 'النتيجة',
@@ -86,18 +139,24 @@
     if (st.type === 'summary') return CHAPTERS.recap;
     if (st.type === 'note') return i === 0 ? CHAPTERS.problem : CHAPTERS.idea;
     if (st.type === 'diagram' || st.type === 'code') return CHAPTERS.technique;
-    if (st.type === 'quiz' || st.type === 'build') return CHAPTERS.review;
+    if (isExercise(st)) return CHAPTERS.review;
+    if (st.type === 'table' || st.type === 'timeline') return CHAPTERS.technique;
     if (st.type === 'dialog') return CHAPTERS.solution;
     return CHAPTERS.idea;
   }
 
-  const L = { i: 0, sub: 1, maxI: 0, score: 0, picked: {}, answered: {}, built: {}, tried: {}, scene: null, sceneKey: '', paused: false, hudPrev: [] };
-  const subMax = (st) => (st.type === 'dialog' ? (st.lines || []).length : st.type === 'diagram' ? (st.frames || []).length : 1);
-  const isMulti = (st) => st.type === 'dialog' || st.type === 'diagram';
+  const L = { i: 0, sub: 1, maxI: 0, score: 0, picked: {}, answered: {}, built: {}, tried: {}, scene: null, sceneKey: '', paused: false, hudPrev: [],
+    flip: {}, gapVals: {}, matched: {}, matchSel: {}, matchWrong: {} };
+  const subMax = (st) => (st.type === 'dialog' ? (st.lines || []).length
+    : st.type === 'diagram' ? (st.frames || []).length
+      : st.type === 'flashcards' ? (st.cards || []).length
+        : st.type === 'timeline' ? (st.items || []).length : 1);
+  const isMulti = (st) => st.type === 'dialog' || st.type === 'diagram' || st.type === 'flashcards' || st.type === 'timeline';
   const sub = () => Math.max(1, Math.min(L.sub || 1, subMax(steps[L.i])));
+  const isExercise = (st) => st.type === 'quiz' || st.type === 'build' || st.type === 'gap' || st.type === 'match';
   function stepDone(st, i) {
     if (isMulti(st)) return i < L.i || (L.sub || 1) >= subMax(st);
-    if (st.type === 'quiz' || st.type === 'build') return L.answered[i] === 'ok';
+    if (isExercise(st)) return L.answered[i] === 'ok';
     return true;
   }
 
@@ -185,7 +244,7 @@
     const upto = sub();
     const lines = (st.lines || []).slice(0, upto);
     cardWrap(`<div class="stepcard"><div class="kicker">${esc(T.dialogKicker)} · <span dir="ltr">${upto} / ${(st.lines || []).length}</span></div>
-      <div class="chat">${lines.map((ln) => `<div class="bubble ${ln[0] === 'B' ? 'b' : ''}"><div class="tx" dir="auto">${esc(ln[1])}</div>${ln[2] ? `<div class="tr">${esc(ln[2])}</div>` : ''}</div>`).join('')}</div></div>`);
+      <div class="chat">${lines.map((ln) => `<div class="bubble ${ln[0] === 'B' ? 'b' : ''}"><div class="tx" dir="auto">${esc(ln[1])}</div>${ln[2] ? `<div class="tr">${esc(ln[2])}</div>` : ''}${sayBtn(ln[1])}</div>`).join('')}</div></div>`);
   }
   function stageCode(st) {
     cardWrap(`<div class="stepcard" style="width:min(680px,100%)"><div class="kicker">${esc(T.codeKicker)}</div>${st.title ? `<h3>${esc(st.title)}</h3>` : ''}
@@ -214,11 +273,101 @@
     const cur = L.built[L.i];
     const ok = L.answered[L.i] === 'ok';
     cardWrap(`<div class="stepcard"><div class="kicker">${esc(T.buildKicker)}</div><h3>${esc(st.prompt)}</h3>
-      <div class="build-ans">${cur.map((w, k) => `<button class="chip" data-unbuild="${k}" type="button">${esc(words[w])}</button>`).join('')}</div>
-      <div class="bank">${words.map((w, k) => `<button class="chip ${cur.indexOf(k) >= 0 ? 'used' : ''}" data-build="${k}" type="button">${esc(w)}</button>`).join('')}</div>
+      <div class="build-ans" data-drop="ans">${cur.map((w, k) => `<button class="chip" data-unbuild="${k}" type="button" draggable="true">${esc(words[w])}</button>`).join('')}</div>
+      <div class="bank" data-drop="bank">${words.map((w, k) => `<button class="chip ${cur.indexOf(k) >= 0 ? 'used' : ''}" data-build="${k}" type="button" draggable="true">${esc(w)}</button>`).join('')}</div>
       ${ok ? `<div class="fb ok">${esc(T.buildOk)}${esc(st.answer)}</div>` : `<div class="say"><button class="btn btn--green" data-check="1" type="button">${esc(T.check)}</button></div>`}
       ${L.tried[L.i] && !ok ? `<div class="fb bad">${esc(T.buildBad)}</div>` : ''}</div>`);
   }
+  /* ---------- مسرح اللغات التفاعلي ---------- */
+  function stageNote(st) {
+    const t = st.title || '';
+    cardWrap(`<div class="stepcard stepcard--note">${t ? `<div class="kicker">${esc(T.noteKicker)}</div><h3>${rich(t)}</h3>` : ''}<div class="note-body">${blocksHtml(st.text)}</div></div>`);
+  }
+
+  function stageFlashcards(st) {
+    const cards = st.cards || [];
+    const k = Math.max(0, Math.min(sub(), cards.length) - 1);
+    const c = cards[k] || ['', '', ''];
+    const flipped = !!L.flip[L.i + ':' + k];
+    const dots = cards.map((_, j) => `<i class="${j === k ? 'is-on' : j < k ? 'is-past' : ''}"></i>`).join('');
+    cardWrap(`<div class="stepcard stepcard--deck">
+      <div class="kicker">${esc(T.cardsKicker)} · <span dir="ltr">${k + 1} / ${cards.length}</span></div>
+      ${st.title ? `<h3>${rich(st.title)}</h3>` : ''}
+      <button class="flipcard${flipped ? ' is-flipped' : ''}" type="button" data-flip="1" aria-pressed="${flipped}">
+        <span class="flipcard__face flipcard__front"><span class="flipcard__tag">${esc(T.cardFront)}</span><span class="flipcard__word" dir="ltr">${esc(c[0])}</span></span>
+        <span class="flipcard__face flipcard__back"><span class="flipcard__tag">${esc(T.cardBack)}</span><span class="flipcard__word" dir="auto">${esc(c[1])}</span>${c[2] ? `<span class="flipcard__hint">${esc(c[2])}</span>` : ''}</span>
+      </button>
+      <div class="deck-dots" aria-hidden="true">${dots}</div>
+      <div class="say">
+        <button class="btn" data-say="${esc(c[0])}" type="button">${ic('speak', 14)} ${esc(T.listen)}</button>
+        <button class="btn btn--ghost" data-flip="1" type="button">${esc(T.flip)}</button>
+      </div>
+    </div>`);
+  }
+
+  function stageGap(st) {
+    const ok = L.answered[L.i] === 'ok';
+    const sents = st.sentences || [];
+    const vals = L.gapVals[L.i] || (L.gapVals[L.i] = {});
+    const opts = st.opts || [];
+    const rows = sents.map((s, k) => {
+      const parts = String(s).replace(/\s*___\s*/g, '___').split('___');
+      const field = opts.length
+        ? `<span class="gap__slot${vals[0] ? ' is-filled' : ''}">${esc(vals[0] || '')}</span>`
+        : `<input class="gap__input" data-gap-input="${k}" value="${esc(vals[k] || '')}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="…" aria-label="${esc(T.gapKicker)} ${k + 1}" ${ok ? 'disabled' : ''}/>`;
+      const body = parts.map((part, j) => `${esc(part)}${j < parts.length - 1 ? field : ''}`).join('');
+      return `<div class="gap__row"><span class="gap__n" dir="ltr">${k + 1}</span><span class="gap__sent" dir="ltr">${body}</span>${sayBtn(String(s).replace('___', ' '))}</div>`;
+    }).join('');
+    const optHtml = opts.length ? `<div class="opts opts--inline">${opts.map((o) => `<button class="opt${vals[0] === o ? ' is-picked' : ''}" data-gap-pick="${esc(o)}" type="button" ${ok ? 'disabled' : ''}>${esc(o)}</button>`).join('')}</div>` : '';
+    cardWrap(`<div class="stepcard stepcard--gap"><div class="kicker">${esc(T.gapKicker)}</div>
+      ${st.title ? `<h3>${rich(st.title)}</h3>` : ''}${rows}${optHtml}
+      ${ok ? `<div class="fb ok">${esc(T.gapOk)}</div>` : `<div class="say"><button class="btn btn--green" data-gap-check="1" type="button">${esc(T.check)}</button></div>`}
+      ${L.tried[L.i] && !ok ? `<div class="fb bad">${esc(T.gapBad)}</div>` : ''}
+      ${st.text ? `<div class="note-body note-body--soft">${blocksHtml(st.text)}</div>` : ''}
+    </div>`);
+  }
+
+  function stageMatch(st) {
+    const pairs = st.pairs || [];
+    const ok = L.answered[L.i] === 'ok';
+    const done = L.matched[L.i] || (L.matched[L.i] = []);
+    const order = shuffle(pairs.map((_, k) => k), L.i + 7);
+    const sel = L.matchSel[L.i] || null;
+    const wrong = L.matchWrong[L.i];
+    const cls = (side, k) => `match__item${done.indexOf(k) >= 0 ? ' is-done' : ''}${sel && sel.side === side && sel.k === k ? ' is-sel' : ''}${wrong === k ? ' is-wrong' : ''}`;
+    const left = pairs.map((pr, k) => `<button class="${cls('l', k)}" data-match="l:${k}" type="button" ${done.indexOf(k) >= 0 ? 'disabled' : ''}><span dir="ltr">${esc(pr[0])}</span></button>`).join('');
+    const right = order.map((k) => `<button class="${cls('r', k)}" data-match="r:${k}" type="button" ${done.indexOf(k) >= 0 ? 'disabled' : ''}><span dir="auto">${esc(pairs[k][1])}</span></button>`).join('');
+    cardWrap(`<div class="stepcard stepcard--match"><div class="kicker">${esc(T.matchKicker)} · <span dir="ltr">${done.length} / ${pairs.length}</span></div>
+      ${st.title ? `<h3>${rich(st.title)}</h3>` : ''}
+      <div class="match"><div class="match__col">${left}</div><div class="match__mid" aria-hidden="true">${ic('arrow-left', 13, 'i-dir')}</div><div class="match__col">${right}</div></div>
+      ${ok ? `<div class="fb ok">${esc(T.matchOk)}</div>` : ''}
+      ${st.text ? `<div class="note-body note-body--soft">${blocksHtml(st.text)}</div>` : ''}
+    </div>`);
+  }
+
+  function stageTable(st) {
+    const head = st.head || [];
+    const rows = st.rows || [];
+    const body = rows.map((r) => `<tr>${r.map((c, j) => `<td${j === 0 ? ' class="cell-key"' : ''} dir="auto">${rich(c)}</td>`).join('')}<td class="cell-say">${sayBtn(r.join(', '))}</td></tr>`).join('');
+    cardWrap(`<div class="stepcard stepcard--table"><div class="kicker">${esc(T.tableKicker)}</div>
+      ${st.title ? `<h3>${rich(st.title)}</h3>` : ''}
+      <div class="datatable-wrap"><table class="datatable datatable--stage"><thead><tr>${head.map((h) => `<th>${rich(h)}</th>`).join('')}<th class="cell-say"></th></tr></thead><tbody>${body}</tbody></table></div>
+      ${st.text ? `<div class="note-body">${blocksHtml(st.text)}</div>` : ''}
+    </div>`);
+  }
+
+  function stageTimeline(st) {
+    const items = st.items || [];
+    const cur = Math.max(0, Math.min(sub(), items.length) - 1);
+    const dots = items.map((it, k) => `<li class="tl-item${k === cur ? ' is-cur' : k < cur ? ' is-past' : ''}"><span class="tl-dot">${k + 1}</span><span class="tl-label">${esc(it[0])}</span></li>`).join('');
+    const note = items[cur] ? items[cur][1] : '';
+    cardWrap(`<div class="stepcard stepcard--timeline"><div class="kicker">${esc(T.timelineKicker)} · <span dir="ltr">${cur + 1} / ${items.length}</span></div>
+      ${st.title ? `<h3>${rich(st.title)}</h3>` : ''}
+      <div class="tl"><span class="tl-line"><span class="tl-progress" style="width:${items.length > 1 ? (cur / (items.length - 1)) * 100 : 0}%"></span></span><ol class="tl-items">${dots}</ol></div>
+      ${note ? `<div class="tl-note" dir="auto">${rich(note)}</div>` : ''}
+    </div>`);
+  }
+
   function stageSummary() {
     const phrases = D.steps.filter((s) => s.type === 'phrase');
     const pct = exercises ? Math.round((L.score / exercises) * 100) : 100;
@@ -256,6 +405,25 @@
     } else if (st.type === 'build') {
       title = st.prompt || gd.build;
       paras = [L.answered[L.i] === 'ok' ? gd.buildDone + st.answer : gd.buildPrompt];
+    } else if (st.type === 'flashcards') {
+      title = st.title || gd.flashcards;
+      const cards = st.cards || [];
+      const c = cards[Math.max(0, Math.min(sub(), cards.length) - 1)] || [];
+      paras = c.length ? [c[1], c[2] || ''].filter(Boolean) : [gd.flashcardsPrompt];
+    } else if (st.type === 'gap') {
+      title = st.title || gd.gap;
+      paras = L.answered[L.i] === 'ok' ? [gd.gapDone] : [gd.gapPrompt].concat(split(st.text));
+    } else if (st.type === 'match') {
+      title = st.title || gd.match;
+      paras = L.answered[L.i] === 'ok' ? [gd.matchDone] : [gd.matchPrompt].concat(split(st.text));
+    } else if (st.type === 'table') {
+      title = st.title || gd.table;
+      paras = split(st.text);
+    } else if (st.type === 'timeline') {
+      title = st.title || gd.timeline;
+      const items = st.items || [];
+      const cur = items[Math.max(0, Math.min(sub(), items.length) - 1)] || [];
+      paras = [cur[0] || '', cur[1] || ''].filter(Boolean);
     } else if (st.type === 'summary') {
       title = T.summaryTitle; paras = [gd.summarySub.replace('{title}', D.title).replace('{n}', N - 1)];
       callout = { kind: 'next', text: D.next ? gd.summaryNext.replace('{next}', D.next.title) : gd.summaryBack };
@@ -292,7 +460,7 @@
       </div>
       <div class="guide__content is-in" id="guide-content" style="--slide:${slide}px">
         <h2 class="guide__title" data-read>${rich(m.title)}</h2>
-        <div class="guide__body">${m.paras.map((p) => `<p data-read>${rich(p)}</p>`).join('')}</div>
+        <div class="guide__body">${m.paras.length ? blocksHtml(m.paras.join('\n')).replace(/<p>/g, '<p data-read>').replace(/<li>/g, '<li data-read>').replace(/<td>/g, '<td data-read>') : ''}</div>
         ${co}${ch}
       </div>
       <div class="guide__nav">
@@ -363,15 +531,20 @@
       const fresh = ensureScene('frames', st);
       L.scene.setFrame(sub() - 1, !fresh || mode !== false);
     } else if (st.type === 'note') {
-      ensureScene('backdrop');
-      L.scene.setFrame(0, false);
+      if (MODE === 'interactive') stageNote(st);
+      else { ensureScene('backdrop'); L.scene.setFrame(0, false); }
     } else if (st.type === 'phrase') stagePhrase(st);
     else if (st.type === 'dialog') stageDialog(st);
     else if (st.type === 'code') stageCode(st);
     else if (st.type === 'quiz') stageQuiz(st);
     else if (st.type === 'build') stageBuild(st);
+    else if (st.type === 'flashcards') stageFlashcards(st);
+    else if (st.type === 'gap') stageGap(st);
+    else if (st.type === 'match') stageMatch(st);
+    else if (st.type === 'table') stageTable(st);
+    else if (st.type === 'timeline') stageTimeline(st);
     else stageSummary();
-    legend.style.display = st.type === 'diagram' || st.type === 'note' ? '' : 'none';
+    legend.style.display = (st.type === 'diagram' || (st.type === 'note' && MODE !== 'interactive')) ? '' : 'none';
     if (L.scene && L.paused) L.scene.pause();
     paintGuide(st);
     paintRail();
@@ -417,11 +590,51 @@
     paintHud();
   }
 
+  /* ---------- منطق الفراغ والتوصيل ---------- */
+  function norm(s) { return String(s == null ? '' : s).toLowerCase().replace(/[.,!?;:«»"'’…]/g, '').replace(/\s+/g, ' ').trim(); }
+  function checkGap() {
+    const st = steps[L.i];
+    const vals = L.gapVals[L.i] || {};
+    const answers = st.answers || [];
+    if (!answers.length) return;
+    const ok = answers.every((acc, k) => {
+      const got = norm(vals[k]);
+      return got && acc.map(norm).indexOf(got) >= 0;
+    });
+    if (ok) { if (!L.tried[L.i]) L.score += 1; L.answered[L.i] = 'ok'; }
+    else L.tried[L.i] = 1;
+    render(false);
+  }
+  function onMatch(spec) {
+    const st = steps[L.i];
+    const pairs = st.pairs || [];
+    const [side, ks] = String(spec).split(':');
+    const k = +ks;
+    const done = L.matched[L.i] || (L.matched[L.i] = []);
+    if (done.indexOf(k) >= 0) return;
+    const sel = L.matchSel[L.i];
+    if (!sel) { L.matchSel[L.i] = { side, k }; L.matchWrong[L.i] = undefined; render(false); return; }
+    if (sel.side === side) { L.matchSel[L.i] = { side, k }; render(false); return; }
+    if (sel.k === k) {
+      done.push(k);
+      L.matchSel[L.i] = null;
+      L.matchWrong[L.i] = undefined;
+      if (done.length === pairs.length) {
+        if (!Object.keys(L.matchWrong).length || !L.matchWrong[L.i]) L.score += 1;
+        L.answered[L.i] = 'ok';
+      }
+    } else {
+      L.matchWrong[L.i] = k;
+      L.matchSel[L.i] = null;
+    }
+    render(false);
+  }
+
   /* ---------- الأحداث ---------- */
   document.addEventListener('click', (e) => {
     const vm = e.target.closest('[data-voice-name]');
     if (vm) { voiceName = vm.getAttribute('data-voice-name'); pref('ls-voice', voiceName); paintVoiceMenu(); if (speakOn) startSpeak(); return; }
-    const t = e.target.closest('[data-next],[data-prev],[data-step],[data-opt],[data-build],[data-unbuild],[data-check],[data-say],[data-replay],[data-pause],[data-fit],[data-expand],[data-speak],[data-voice]');
+    const t = e.target.closest('[data-next],[data-prev],[data-step],[data-opt],[data-build],[data-unbuild],[data-check],[data-say],[data-replay],[data-pause],[data-fit],[data-expand],[data-speak],[data-voice],[data-flip],[data-gap-check],[data-gap-pick],[data-match]');
     const menu = $('voice-menu');
     if (menu && menu.classList.contains('is-open') && !e.target.closest('.speak')) { menu.classList.remove('is-open'); const vb = guide.querySelector('[data-voice]'); if (vb) vb.setAttribute('aria-expanded', 'false'); }
     if (!t) return;
@@ -440,6 +653,22 @@
       const open = !m.classList.contains('is-open'); m.classList.toggle('is-open', open); t.setAttribute('aria-expanded', String(open));
       return;
     }
+    if (t.hasAttribute('data-flip')) {
+      const st = steps[L.i];
+      const k = Math.max(0, Math.min(sub(), (st.cards || []).length) - 1);
+      const key = L.i + ':' + k;
+      L.flip[key] = !L.flip[key];
+      render(false);
+      return;
+    }
+    if (t.hasAttribute('data-gap-pick')) {
+      const m = L.gapVals[L.i] || (L.gapVals[L.i] = {});
+      m[0] = t.getAttribute('data-gap-pick');
+      render(false);
+      return;
+    }
+    if (t.hasAttribute('data-gap-check')) return checkGap();
+    if (t.hasAttribute('data-match')) return onMatch(t.getAttribute('data-match'));
     if (t.hasAttribute('data-fit')) { if (L.scene) L.scene.fit(); return; }
     if (t.hasAttribute('data-expand')) { const on = stage.classList.toggle('is-full'); root.classList.toggle('has-full', on); return; }
     if (t.hasAttribute('data-replay')) { L.paused = false; const b = $('pause-btn'); if (b) b.innerHTML = `${ic('pause', 14)}<span>${esc(T.pause)}</span>`; if (L.scene) L.scene.replay(); else render(true); paintHud(); return; }
@@ -469,6 +698,56 @@
     try { const u = new SpeechSynthesisUtterance(text); u.lang = lang || 'en-US'; u.rate = 0.85; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
   }
 
+  document.addEventListener('input', (e) => {
+    const g = e.target.closest('[data-gap-input]');
+    if (!g) return;
+    const m = L.gapVals[L.i] || (L.gapVals[L.i] = {});
+    m[+g.getAttribute('data-gap-input')] = g.value;
+  });
+
+  /* ---------- ترتيب الجملة بالسحب (وبالضغط زي الأول) ---------- */
+  document.addEventListener('dragstart', (e) => {
+    const c = e.target.closest('[data-build],[data-unbuild]');
+    if (!c || !e.dataTransfer) return;
+    const val = c.hasAttribute('data-build') ? 'b:' + c.getAttribute('data-build') : 'u:' + c.getAttribute('data-unbuild');
+    e.dataTransfer.setData('text/plain', val);
+    e.dataTransfer.effectAllowed = 'move';
+    c.classList.add('is-drag');
+  });
+  document.addEventListener('dragend', (e) => {
+    const c = e.target.closest('.chip');
+    if (c) c.classList.remove('is-drag');
+    document.querySelectorAll('.build-ans.is-over,.bank.is-over').forEach((z) => z.classList.remove('is-over'));
+  });
+  document.addEventListener('dragover', (e) => {
+    const zone = e.target.closest('.build-ans,.bank');
+    if (!zone || L.answered[L.i] === 'ok') return;
+    e.preventDefault();
+    zone.classList.add('is-over');
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+  });
+  document.addEventListener('dragleave', (e) => {
+    const zone = e.target.closest('.build-ans,.bank');
+    if (zone) zone.classList.remove('is-over');
+  });
+  document.addEventListener('drop', (e) => {
+    const zone = e.target.closest('.build-ans,.bank');
+    if (!zone || L.answered[L.i] === 'ok') return;
+    e.preventDefault();
+    zone.classList.remove('is-over');
+    const val = e.dataTransfer ? e.dataTransfer.getData('text/plain') : '';
+    const m = /^([bu]):(\d+)$/.exec(val || '');
+    if (!m) return;
+    const cur = L.built[L.i] || (L.built[L.i] = []);
+    if (m[1] === 'b' && zone.classList.contains('build-ans')) {
+      const k = +m[2];
+      if (cur.indexOf(k) < 0) { cur.push(k); L.tried[L.i] = 0; render(false); }
+    } else if (m[1] === 'u' && zone.classList.contains('bank')) {
+      cur.splice(+m[2], 1);
+      render(false);
+    }
+  });
+
   document.addEventListener('keydown', (e) => {
     if (e.target.matches('input,textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
     if (document.getElementById('sx') && !document.getElementById('sx').hidden) return;
@@ -490,6 +769,7 @@
   }
 
   /* ---------- بدء ---------- */
+  if (MODE === 'interactive') stage.classList.add('stage--interactive');
   buildRail();
   const qs = new URLSearchParams(location.search);
   const startAt = parseHash() !== null ? parseHash() + 1 : parseInt(qs.get('step') || '1', 10);

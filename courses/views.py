@@ -215,7 +215,8 @@ def _learn_list(lesson, lang="ar"):
     items = []
     for i, s in enumerate(lesson.steps.all()):
         label = ""
-        if s.type in (Step.NOTE, Step.DIAGRAM, Step.CODE):
+        if s.type in (Step.NOTE, Step.DIAGRAM, Step.CODE, Step.FLASHCARDS, Step.TABLE, Step.TIMELINE,
+                      Step.MATCH, Step.GAP):
             label = s.loc("title", lang)
         elif s.type == Step.QUIZ:
             label = s.loc("question", lang)
@@ -251,6 +252,7 @@ def lesson(request, section_slug, course_slug, lesson_slug):
         "title": les_title,
         "color": c.color,
         "speech": c.speech_lang or "en-US",
+        "mode": c.stage_mode or "diagram",
         "steps": steps,
         "courseUrl": c.get_absolute_url(),
         "next": {"title": nxt.loc("title", lang), "url": nxt.get_absolute_url()} if nxt else None,
@@ -260,7 +262,7 @@ def lesson(request, section_slug, course_slug, lesson_slug):
             "index": idx + 1,
             "of": len(ordered),
             "minutes": max(3, round(len(steps) * 1.2)),
-            "exercises": sum(1 for s in steps if s["type"] in ("quiz", "build")),
+            "exercises": sum(1 for s in steps if s["type"] in ("quiz", "build", "gap", "match")),
             "level": UI[lang]["level_beginner"] if idx < 3 else UI[lang]["level_intermediate"],
         },
     }
@@ -373,4 +375,9 @@ def _step_q(q):
         | Q(target__icontains=q)
         | Q(meaning__icontains=q)
         | Q(meaning_en__icontains=q)
+        | Q(gap_text__icontains=q)
+        | Q(gap_text_en__icontains=q)
+        | Q(cards__icontains=q)
+        | Q(pairs__icontains=q)
+        | Q(table_rows__icontains=q)
         )

@@ -28,10 +28,14 @@ class LessonDetailSerializer(serializers.ModelSerializer):
     description = serializers.SerializerMethodField()
     steps = serializers.SerializerMethodField()
     course = serializers.SerializerMethodField()
+    mode = serializers.SerializerMethodField()
 
     class Meta:
         model = Lesson
-        fields = ["id", "slug", "title", "description", "course", "steps"]
+        fields = ["id", "slug", "title", "description", "course", "mode", "steps"]
+
+    def get_mode(self, obj):
+        return obj.unit.course.stage_mode or "diagram"
 
     def get_title(self, obj):
         return obj.loc("title", _req_lang(self))
@@ -44,7 +48,8 @@ class LessonDetailSerializer(serializers.ModelSerializer):
 
     def get_course(self, obj):
         c = obj.unit.course
-        return {"id": c.id, "slug": c.slug, "name": c.loc("name", _req_lang(self)), "section": c.section.slug}
+        return {"id": c.id, "slug": c.slug, "name": c.loc("name", _req_lang(self)), "section": c.section.slug,
+                "mode": c.stage_mode or "diagram"}
 
 
 class CourseListSerializer(serializers.ModelSerializer):
@@ -55,7 +60,7 @@ class CourseListSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Course
-        fields = ["id", "slug", "section", "name", "native_name", "badge", "color", "speech_lang", "description", "coming_soon", "lesson_count"]
+        fields = ["id", "slug", "section", "name", "native_name", "badge", "color", "speech_lang", "stage_mode", "description", "coming_soon", "lesson_count"]
 
     def get_name(self, obj):
         return obj.loc("name", _req_lang(self))
