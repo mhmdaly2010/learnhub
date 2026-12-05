@@ -1,0 +1,61 @@
+{% extends "courses/base.html" %}
+{% block title %}{{ ui.auth_register_title }} · {{ ui.title_default }}{% endblock %}
+{% block shell %}
+<main class="auth-wrap">
+  <section class="auth-card card">
+    <div class="auth-head">
+      <span class="chapter chapter--violet">{{ ui.nav_register }}</span>
+      <h1>{{ ui.auth_register_title }}</h1>
+      <p>{{ ui.auth_register_sub }}</p>
+    </div>
+
+    {% if form.non_field_errors %}
+    <div class="auth-errors" role="alert">
+      {% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}
+    </div>
+    {% endif %}
+
+    <form method="post" class="auth-form" novalidate>
+      {% csrf_token %}
+      {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+
+      <div class="auth-field">
+        <label for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+        {{ form.username }}
+        {% for e in form.username.errors %}<small class="auth-err">{{ e }}</small>{% endfor %}
+      </div>
+
+      <div class="auth-field">
+        <label for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+        {{ form.email }}
+        {% for e in form.email.errors %}<small class="auth-err">{{ e }}</small>{% endfor %}
+      </div>
+
+      <div class="auth-field">
+        <label for="{{ form.first_name.id_for_label }}">{{ form.first_name.label }}</label>
+        {{ form.first_name }}
+        {% for e in form.first_name.errors %}<small class="auth-err">{{ e }}</small>{% endfor %}
+      </div>
+
+      <div class="auth-field">
+        <label for="{{ form.password1.id_for_label }}">{{ form.password1.label }}</label>
+        {{ form.password1 }}
+        {% for e in form.password1.errors %}<small class="auth-err">{{ e }}</small>{% endfor %}
+      </div>
+
+      <div class="auth-field">
+        <label for="{{ form.password2.id_for_label }}">{{ form.password2.label }}</label>
+        {{ form.password2 }}
+        {% for e in form.password2.errors %}<small class="auth-err">{{ e }}</small>{% endfor %}
+      </div>
+
+      <button class="btn-pop auth-submit" type="submit">{{ ui.auth_register_btn }}</button>
+    </form>
+
+    <div class="auth-foot">
+      <span>{{ ui.auth_have_account }}</span>
+      <a href="{% url 'login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">{{ ui.auth_login_link }}</a>
+    </div>
+  </section>
+</main>
+{% endblock %}

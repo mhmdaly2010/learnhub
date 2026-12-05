@@ -1,13 +1,18 @@
+from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import TestCase
 
-from .models import Course, Lesson, Section, Step
+from .models import Course, Lesson, LessonProgress, Section, Step
 
 
 class PlatformTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         call_command("seed_content", verbosity=0)
+        cls.student = get_user_model().objects.create_user("student", "student@example.com", "pw12345!x")
+
+    def setUp(self):
+        self.client.force_login(self.student)
 
     def test_seed_counts(self):
         self.assertEqual(Section.objects.count(), 4)
@@ -140,7 +145,7 @@ class PlatformTests(TestCase):
         self.assertEqual(self.client.get("/s/sd/sd/caching/").status_code, 404)
 
     def test_admin_requires_login_and_works(self):
-        from django.contrib.auth import get_user_model
+        self.client.logout()
         U = get_user_model()
         U.objects.create_superuser("a", "a@a.com", "pw12345!x")
         self.assertEqual(self.client.get("/admin/", follow=False).status_code, 302)
@@ -245,6 +250,8 @@ class ImportTests(TestCase):
         self.assertEqual(Section.objects.count(), 5)
         self.assertEqual(Lesson.objects.count(), 14)
         self.assertEqual(Section.objects.get(slug="web").order, 4)
+        u = get_user_model().objects.create_user("imp_u", "imp@example.com", "pw12345!x")
+        self.client.force_login(u)
         self.assertContains(self.client.get("/s/web/http/request-response/"), "lesson-data")
 
     def test_new_course_in_existing_section(self):
@@ -548,6 +555,10 @@ class InteractiveStageTests(TestCase):
     def setUpTestData(cls):
         from .importer import import_data
         import_data(LANG_IMPORT)
+        cls.student = get_user_model().objects.create_user("lang_student", "lang@example.com", "pw12345!x")
+
+    def setUp(self):
+        self.client.force_login(self.student)
 
     def test_course_mode_and_old_courses_unchanged(self):
         course = Course.objects.get(section__slug="lang", slug="es")
@@ -627,3 +638,137 @@ class InteractiveStageTests(TestCase):
         data = json.loads((Path(__file__).parent / "fixtures" / "example_import.json").read_text(encoding="utf-8"))
         import_data(data)
         self.assertEqual(Course.objects.get(slug="http").stage_mode, "diagram")
+
+
+class AuthTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_content", verbosity=0)
+
+    def test_anonymous_access_is_blocked(self):
+        for url in ["/", "/s/lang/", "/s/lang/en/", "/s/lang/en/greetings/", "/profile/"]:
+            r = self.client.get(url)
+            self.assertEqual(r.status_code, 302, url)
+            self.assertTrue(r["Location"].startswith("/login/?next="), (url, r["Location"]))
+
+        for url in ["/api/sections/", "/api/courses/"]:
+            self.assertEqual(self.client.get(url).status_code, 403, url)
+        les = Lesson.objects.first()
+        self.assertEqual(self.client.get(f"/api/lessons/{les.id}/").status_code, 403)
+
+        for url in ["/api/search/?q=HTTP", "/api/search-index/", "/api/progress/"]:
+            self.assertEqual(self.client.get(url).status_code, 401, url)
+
+        self.assertEqual(self.client.get("/login/").status_code, 200)
+        self.assertEqual(self.client.get("/register/").status_code, 200)
+        self.assertEqual(self.client.get("/lang/en/", {"next": "/login/"}).status_code, 302)
+
+    def test_register_login_logout_flow(self):
+        U = get_user_model()
+        # Password mismatch & weak password
+        bad = self.client.post("/register/", {
+            "username": "alice", "email": "alice@example.com", "first_name": "Alice",
+            "password1": "StrongPass123!", "password2": "Different123!",
+        })
+        self.assertEqual(bad.status_code, 200)
+        self.assertFalse(U.objects.filter(username="alice").exists())
+
+        # Valid registration creates non-staff user and logs in
+        ok = self.client.post("/register/", {
+            "username": "alice", "email": "Alice@Example.com", "first_name": "Alice",
+            "password1": "StrongPass123!", "password2": "StrongPass123!",
+        })
+        self.assertEqual(ok.status_code, 302)
+        self.assertEqual(ok["Location"], "/")
+        user = U.objects.get(username="alice")
+        self.assertEqual(user.email, "alice@example.com")
+        self.assertFalse(user.is_staff)
+        self.assertEqual(self.client.get("/").status_code, 200)
+
+        # Logout requires POST
+        self.assertEqual(self.client.get("/logout/").status_code, 405)
+        out = self.client.post("/logout/")
+        self.assertEqual(out.status_code, 302)
+        self.assertEqual(out["Location"], "/login/")
+        self.assertEqual(self.client.get("/").status_code, 302)
+
+        # Duplicate username/email rejected case-insensitively
+        dup_u = self.client.post("/register/", {
+            "username": "ALICE", "email": "other@example.com",
+            "password1": "StrongPass123!", "password2": "StrongPass123!",
+        })
+        self.assertEqual(dup_u.status_code, 200)
+        dup_e = self.client.post("/register/", {
+            "username": "alice2", "email": "alice@example.com",
+            "password1": "StrongPass123!", "password2": "StrongPass123!",
+        })
+        self.assertEqual(dup_e.status_code, 200)
+
+        # Login with wrong password fails
+        bad_pw = self.client.post("/login/", {"identifier": "alice", "password": "wrong"})
+        self.assertEqual(bad_pw.status_code, 200)
+
+        # Login with email (case-insensitive) + safe next redirect
+        by_email = self.client.post("/login/", {
+            "identifier": "ALICE@EXAMPLE.COM", "password": "StrongPass123!", "next": "/s/lang/en/greetings/",
+        })
+        self.assertEqual(by_email.status_code, 302)
+        self.assertEqual(by_email["Location"], "/s/lang/en/greetings/")
+
+        self.client.post("/logout/")
+        # Unsafe external next falls back to /
+        ext = self.client.post("/login/", {
+            "identifier": "alice", "password": "StrongPass123!", "next": "https://evil.example/steal",
+        })
+        self.assertEqual(ext.status_code, 302)
+        self.assertEqual(ext["Location"], "/")
+
+        # English UI on login page
+        self.client.post("/logout/")
+        en_login = self.client.get("/login/?lang=en")
+        self.assertContains(en_login, '<html lang="en" dir="ltr"')
+        self.assertContains(en_login, "Sign in")
+
+    def test_profile_progress_sync_and_admin_visibility(self):
+        import json
+        U = get_user_model()
+        u1 = U.objects.create_user("u1", "u1@example.com", "StrongPass123!", first_name="User One")
+        u2 = U.objects.create_user("u2", "u2@example.com", "StrongPass123!")
+        staff = U.objects.create_user("staffer", "staff@example.com", "StrongPass123!", is_staff=True)
+
+        # Student does not see admin link
+        self.client.force_login(u1)
+        home_u1 = self.client.get("/")
+        self.assertNotContains(home_u1, 'href="/admin/"')
+        self.assertContains(home_u1, 'href="/profile/"')
+
+        # Staff user sees admin link
+        self.client.force_login(staff)
+        self.assertContains(self.client.get("/"), 'href="/admin/"')
+
+        # Progress API saves per-user progress and isolates users
+        self.client.force_login(u1)
+        r = self.client.post(
+            "/api/progress/",
+            data=json.dumps({"key": "sd/sd/load-balancer"}),
+            content_type="application/json",
+        )
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["completed"], ["sd/sd/load-balancer"])
+        self.assertEqual(LessonProgress.objects.filter(user=u1).count(), 1)
+
+        prof = self.client.get("/profile/")
+        self.assertEqual(prof.status_code, 200)
+        self.assertContains(prof, "1 / 13")
+        self.assertContains(prof, "الـ Load Balancer")
+
+        upd = self.client.post("/profile/", {"first_name": "Updated One", "email": "u1new@example.com"})
+        self.assertEqual(upd.status_code, 200)
+        u1.refresh_from_db()
+        self.assertEqual(u1.first_name, "Updated One")
+        self.assertEqual(u1.email, "u1new@example.com")
+
+        # User 2 does not see user 1's progress
+        self.client.force_login(u2)
+        self.assertEqual(self.client.get("/api/progress/").json()["completed"], [])
+        self.assertContains(self.client.get("/profile/"), "0 / 13")

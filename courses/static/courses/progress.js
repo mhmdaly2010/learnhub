@@ -6,7 +6,8 @@
 (function () {
   'use strict';
 
-  const KEY = 'ls-progress-v1';
+  const uid = (document.body && document.body.getAttribute('data-uid')) || '';
+  const KEY = uid ? 'ls-progress-v1:' + uid : 'ls-progress-v1';
   const THEME_KEY = 'ls-theme';
   const root = document.documentElement;
   const $ = (id) => document.getElementById(id);
@@ -22,6 +23,34 @@
     stepUnit: 'خطوة',
   }, i18nEl ? JSON.parse(i18nEl.textContent || '{}') : {});
   const readStore = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } };
+  const writeStore = (s) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} };
+  (function seedServerProgress() {
+    const el = $('user-progress');
+    if (!el || !uid) return;
+    try {
+      const serverKeys = JSON.parse(el.textContent || '[]');
+      if (!Array.isArray(serverKeys) || !serverKeys.length) return;
+      const store = readStore();
+      let changed = false;
+      serverKeys.forEach((k) => {
+        if (k && !store[k]) { store[k] = { done: 1, at: Date.now() }; changed = true; }
+      });
+      if (changed) writeStore(store);
+    } catch (e) {}
+  })();
+  function getCookie(name) {
+    const m = document.cookie.match(new RegExp('(?:^|;\\s*)' + name + '=([^;]+)'));
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+  function syncProgress(key) {
+    if (!uid || !key) return;
+    fetch('/api/progress/', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+      body: JSON.stringify({ key }),
+    }).catch(() => {});
+  }
 
   /* ---------- التقدّم ---------- */
   function paintProgress() {
@@ -77,7 +106,7 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => t.classList.remove('is-on'), 1800);
   }
-  window.LS = { toast };
+  window.LS = { toast, progressKey: KEY, syncProgress };
 
   /* ---------- الوضع الليلي: انتقال دائري من الزرار ---------- */
   function applyTheme(t) {
@@ -125,8 +154,9 @@
     if (root.classList.contains('is-drawer') && e.target.closest('.lesson a')) root.classList.remove('is-drawer');
   });
 
-  /* ---------- قايمة اللغة + "قريباً" ---------- */
+  /* ---------- قايمة اللغة + قايمة الحساب + "قريباً" ---------- */
   const langBtn = $('lang-btn'), langMenu = $('lang-menu');
+  const acctBtn = $('acct-btn'), acctMenu = $('acct-menu');
   function setLang(open) {
     if (!langBtn || !langMenu) return;
     langBtn.classList.toggle('is-open', open);
@@ -134,11 +164,20 @@
     langMenu.classList.toggle('is-open', open);
     langMenu.setAttribute('aria-hidden', open ? 'false' : 'true');
   }
+  function setAcct(open) {
+    if (!acctBtn || !acctMenu) return;
+    acctBtn.classList.toggle('is-open', open);
+    acctBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    acctMenu.classList.toggle('is-open', open);
+    acctMenu.setAttribute('aria-hidden', open ? 'false' : 'true');
+  }
   document.addEventListener('click', (e) => {
     const soon = e.target.closest('[data-soon]');
-    if (soon) { setLang(false); toast(soon.getAttribute('data-soon') + T.soonSuffix); return; }
-    if (e.target.closest('#lang-btn')) { setLang(!langMenu.classList.contains('is-open')); return; }
+    if (soon) { setLang(false); setAcct(false); toast(soon.getAttribute('data-soon') + T.soonSuffix); return; }
+    if (e.target.closest('#lang-btn')) { setAcct(false); setLang(!langMenu.classList.contains('is-open')); return; }
+    if (e.target.closest('#acct-btn')) { setLang(false); setAcct(!acctMenu.classList.contains('is-open')); return; }
     if (langMenu && langMenu.classList.contains('is-open') && !e.target.closest('#lang-menu')) setLang(false);
+    if (acctMenu && acctMenu.classList.contains('is-open') && !e.target.closest('#acct-menu')) setAcct(false);
   });
 
   /* ---------- البحث السريع ---------- */
@@ -244,7 +283,7 @@
     if (e.key === '/' && !typing && !opened) { e.preventDefault(); openSearch(); return; }
     if (e.key === 'Escape') {
       if (opened) { closeSearch(); return; }
-      setLang(false); root.classList.remove('is-drawer'); return;
+      setLang(false); setAcct(false); root.classList.remove('is-drawer'); return;
     }
     if (!opened) return;
     if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(items.length - 1, sel + 1); paintSel(); }

@@ -1,10 +1,16 @@
+import json
+
+from django.contrib.auth import login, logout
+from django.contrib.auth.decorators import login_required
 from django.db.models import Prefetch, Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
 
+from .forms import LoginForm, ProfileForm, RegisterForm
 from .i18n import LANG_COOKIE, SUPPORTED_LANGS, UI, get_lang
-from .models import Course, Lesson, Section, Step
+from .models import Course, Lesson, LessonProgress, Section, Step
 
 
 FOLDERS = ["sand", "violet", "green", "orange", "blue", "teal", "rose", "slate", "olive"]
@@ -108,6 +114,116 @@ def build_tree(active_section=None, active_key=None, active_course=None, active_
     return {"sections": out, "total": total_lessons, "active_key": active_key}
 
 
+def _safe_next(request, default="/"):
+    nxt = request.POST.get("next") or request.GET.get("next") or ""
+    if nxt and url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        return nxt
+    return default
+
+
+def login_view(request):
+    if request.user.is_authenticated:
+        return redirect(_safe_next(request, "/"))
+    lang = get_lang(request)
+    nxt = _safe_next(request, "")
+    if request.method == "POST":
+        form = LoginForm(request.POST, request=request, lang=lang)
+        if form.is_valid():
+            login(request, form.user)
+            if not form.cleaned_data.get("remember"):
+                request.session.set_expiry(0)
+            return redirect(_safe_next(request, "/"))
+    else:
+        form = LoginForm(request=request, lang=lang)
+    return render(request, "courses/auth_login.html", {"form": form, "next": nxt})
+
+
+def register_view(request):
+    if request.user.is_authenticated:
+        return redirect(_safe_next(request, "/"))
+    lang = get_lang(request)
+    nxt = _safe_next(request, "")
+    if request.method == "POST":
+        form = RegisterForm(request.POST, lang=lang)
+        if form.is_valid():
+            user = form.save()
+            login(request, user)
+            return redirect(_safe_next(request, "/"))
+    else:
+        form = RegisterForm(lang=lang)
+    return render(request, "courses/auth_register.html", {"form": form, "next": nxt})
+
+
+@require_POST
+def logout_view(request):
+    logout(request)
+    return redirect("login")
+
+
+@login_required
+def profile_view(request):
+    lang = get_lang(request)
+    saved = False
+    if request.method == "POST":
+        form = ProfileForm(request.POST, user=request.user, lang=lang)
+        if form.is_valid():
+            form.save()
+            saved = True
+    else:
+        form = ProfileForm(user=request.user, lang=lang)
+
+    tree = build_tree(lang=lang)
+    done_qs = (
+        LessonProgress.objects.filter(
+            user=request.user,
+            lesson__is_published=True,
+            lesson__unit__course__is_published=True,
+            lesson__unit__course__section__is_published=True,
+        )
+        .select_related("lesson__unit__course__section")
+    )
+    done_keys = {
+        f"{p.lesson.unit.course.section.slug}/{p.lesson.unit.course.slug}/{p.lesson.slug}"
+        for p in done_qs
+    }
+    section_stats = []
+    for s in tree["sections"]:
+        s_keys = [k for k in s["keys"].split(",") if k]
+        done = sum(1 for k in s_keys if k in done_keys)
+        total = len(s_keys)
+        section_stats.append({
+            "name": s["name"],
+            "folder": s["folder"],
+            "url": s["obj"].get_absolute_url(),
+            "done": done,
+            "total": total,
+            "pct": round((done / total) * 100) if total else 0,
+        })
+    recent = [
+        {
+            "title": p.lesson.loc("title", lang),
+            "course": p.lesson.unit.course.loc("name", lang),
+            "url": p.lesson.get_absolute_url(),
+            "at": p.completed_at,
+        }
+        for p in done_qs[:10]
+    ]
+    total_all = tree["total"]
+    done_all = len(done_keys)
+    pct_all = round((done_all / total_all) * 100) if total_all else 0
+    return render(request, "courses/profile.html", {
+        "form": form,
+        "saved": saved,
+        "tree": tree,
+        "section_stats": section_stats,
+        "recent": recent,
+        "done_all": done_all,
+        "total_all": total_all,
+        "pct_all": pct_all,
+    })
+
+
+@login_required
 def home(request):
     lang = get_lang(request)
     sections = []
@@ -141,6 +257,7 @@ def home(request):
     return render(request, "courses/home.html", {"sections": sections, "tree": tree, "nav": "learn"})
 
 
+@login_required
 def section(request, section_slug):
     lang = get_lang(request)
     sec = get_object_or_404(Section, slug=section_slug, is_published=True)
@@ -168,6 +285,7 @@ def section(request, section_slug):
     })
 
 
+@login_required
 def course(request, section_slug, course_slug):
     lang = get_lang(request)
     c = get_object_or_404(
@@ -229,6 +347,7 @@ def _learn_list(lesson, lang="ar"):
     return items[:5]
 
 
+@login_required
 def lesson(request, section_slug, course_slug, lesson_slug):
     lang = get_lang(request)
     c = get_object_or_404(
@@ -284,6 +403,8 @@ def lesson(request, section_slug, course_slug, lesson_slug):
 
 def search_index(request):
     """فهرس كامل للبحث السريع (Ctrl+K): كل الدروس مع أفكارها، بيتفلتر في المتصفح."""
+    if not request.user.is_authenticated:
+        return JsonResponse({"detail": "Authentication required."}, status=401)
     lang = get_lang(request)
     out = []
     qs = Lesson.objects.filter(is_published=True, unit__course__is_published=True, unit__course__coming_soon=False,
@@ -321,6 +442,8 @@ def search_index(request):
 
 def search(request):
     """بحث بسيط للدرس/الفكرة — بيرجع JSON للواجهة (Ctrl+K)."""
+    if not request.user.is_authenticated:
+        return JsonResponse({"detail": "Authentication required."}, status=401)
     lang = get_lang(request)
     q = (request.GET.get("q") or "").strip()
     if len(q) < 2:
@@ -381,3 +504,53 @@ def _step_q(q):
         | Q(pairs__icontains=q)
         | Q(table_rows__icontains=q)
         )
+
+
+def _completed_keys(user):
+    rows = (
+        LessonProgress.objects.filter(
+            user=user,
+            lesson__is_published=True,
+            lesson__unit__course__is_published=True,
+            lesson__unit__course__section__is_published=True,
+        )
+        .select_related("lesson__unit__course__section")
+    )
+    return [
+        f"{p.lesson.unit.course.section.slug}/{p.lesson.unit.course.slug}/{p.lesson.slug}"
+        for p in rows
+    ]
+
+
+def user_progress(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({"detail": "Authentication required."}, status=401)
+    if request.method == "GET":
+        return JsonResponse({"completed": _completed_keys(request.user)})
+    if request.method != "POST":
+        return JsonResponse({"detail": "Method not allowed."}, status=405)
+    try:
+        payload = json.loads(request.body.decode("utf-8") or "{}")
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JsonResponse({"detail": "Invalid JSON."}, status=400)
+    keys = []
+    if isinstance(payload.get("key"), str):
+        keys.append(payload["key"])
+    if isinstance(payload.get("keys"), list):
+        keys.extend(k for k in payload["keys"] if isinstance(k, str))
+    for k in keys[:50]:
+        parts = [p.strip() for p in k.split("/") if p.strip()]
+        if len(parts) != 3:
+            continue
+        sec_slug, crs_slug, les_slug = parts
+        les = Lesson.objects.filter(
+            slug=les_slug,
+            is_published=True,
+            unit__course__slug=crs_slug,
+            unit__course__is_published=True,
+            unit__course__section__slug=sec_slug,
+            unit__course__section__is_published=True,
+        ).first()
+        if les is not None:
+            LessonProgress.objects.get_or_create(user=request.user, lesson=les)
+    return JsonResponse({"ok": True, "completed": _completed_keys(request.user)})

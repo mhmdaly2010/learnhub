@@ -1,0 +1,48 @@
+{% extends "courses/base.html" %}
+{% block title %}{{ ui.auth_login_title }} · {{ ui.title_default }}{% endblock %}
+{% block shell %}
+<main class="auth-wrap">
+  <section class="auth-card card">
+    <div class="auth-head">
+      <span class="chapter chapter--green">{{ ui.nav_login }}</span>
+      <h1>{{ ui.auth_login_title }}</h1>
+      <p>{{ ui.auth_login_sub }}</p>
+    </div>
+
+    {% if form.non_field_errors %}
+    <div class="auth-errors" role="alert">
+      {% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}
+    </div>
+    {% endif %}
+
+    <form method="post" class="auth-form" novalidate>
+      {% csrf_token %}
+      {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+
+      <div class="auth-field">
+        <label for="{{ form.identifier.id_for_label }}">{{ form.identifier.label }}</label>
+        {{ form.identifier }}
+        {% for e in form.identifier.errors %}<small class="auth-err">{{ e }}</small>{% endfor %}
+      </div>
+
+      <div class="auth-field">
+        <label for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+        {{ form.password }}
+        {% for e in form.password.errors %}<small class="auth-err">{{ e }}</small>{% endfor %}
+      </div>
+
+      <label class="auth-check" for="{{ form.remember.id_for_label }}">
+        {{ form.remember }}
+        <span>{{ form.remember.label }}</span>
+      </label>
+
+      <button class="btn-pop auth-submit" type="submit">{{ ui.auth_login_btn }}</button>
+    </form>
+
+    <div class="auth-foot">
+      <span>{{ ui.auth_no_account }}</span>
+      <a href="{% url 'register' %}{% if next %}?next={{ next|urlencode }}{% endif %}">{{ ui.auth_create_link }}</a>
+    </div>
+  </section>
+</main>
+{% endblock %}

@@ -133,10 +133,18 @@
         class="i" width="15" height="15">
         <use href="#i-globe" />
       </svg>{{ ui.lang_switch_label }}</a>
+    {% if user.is_authenticated %}
+    <div class="drawer-acct">
+      <a class="lang__btn" href="{% url 'profile' %}"><svg class="i" width="14" height="14"><use href="#i-user" /></svg>{{ ui.nav_profile }}</a>
+      <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="lang__btn" type="submit">{{ ui.nav_logout }}</button></form>
+    </div>
+    {% endif %}
+    {% if user.is_staff %}
     <a class="credit" href="/admin/"><span class="credit__x"><svg class="i" width="15" height="15">
           <use href="#i-gear" />
         </svg></span><span class="credit__text"><small>{{ ui.admin_sub }}</small><b><span>{{ ui.admin_title
             }}</span></b></span></a>
+    {% endif %}
   </div>
 </aside>
 <div class="drawer-backdrop" data-drawer-close></div>

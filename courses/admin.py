@@ -10,7 +10,7 @@ from django.urls import path, reverse
 
 from .importer import ImportErrorList, import_data, import_many, load_text, summary
 
-from .models import Course, DiagramFrame, DialogLine, Lesson, Section, Step, Unit
+from .models import Course, DiagramFrame, DialogLine, Lesson, LessonProgress, Section, Step, Unit
 
 
 class MultipleFileInput(forms.ClearableFileInput):
@@ -238,3 +238,10 @@ class StepAdmin(admin.ModelAdmin):
 
     class Media:
         js = ("admin_extra/step_admin.js",)
+
+
+@admin.register(LessonProgress)
+class LessonProgressAdmin(admin.ModelAdmin):
+    list_display = ("user", "lesson", "completed_at")
+    list_filter = ("lesson__unit__course__section", "lesson__unit__course")
+    search_fields = ("user__username", "user__email", "lesson__title")

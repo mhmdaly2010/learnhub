@@ -10,6 +10,7 @@ flashcards (بطاقات بتتقلب) / gap (إكمال فراغ) / match (تو
 كل كورس بيختار شكل المسرح: «رسم متحرك» للبرمجة والتقنية، أو «مسرح تفاعلي» للغات.
 الملفات القديمة اللي مش محدّدة شكل المسرح بتفضل على الرسم المتحرك زي ما هي.
 """
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.urls import reverse
@@ -43,6 +44,7 @@ class Section(models.Model):
 
     def loc(self, field, lang="ar"):
         return pick_lang(self, field, lang)
+
 
     def get_absolute_url(self):
         return reverse("section", args=[self.slug])
@@ -86,6 +88,7 @@ class Course(models.Model):
     def loc(self, field, lang="ar"):
         return pick_lang(self, field, lang)
 
+
     def get_absolute_url(self):
         return reverse("course", args=[self.section.slug, self.slug])
 
@@ -109,6 +112,7 @@ class Unit(models.Model):
 
     def loc(self, field, lang="ar"):
         return pick_lang(self, field, lang)
+
 
 
 class Lesson(models.Model):
@@ -145,6 +149,7 @@ class Lesson(models.Model):
 
     def loc(self, field, lang="ar"):
         return pick_lang(self, field, lang)
+
 
     def steps_payload(self, lang="ar"):
         return [s.to_player(lang=lang) for s in self.steps.all()]
@@ -350,6 +355,7 @@ class Step(models.Model):
     def loc(self, field, lang="ar"):
         return pick_lang(self, field, lang)
 
+
     def to_player(self, lang="ar"):
         d = self._to_player(lang=lang)
         extra = {}
@@ -472,6 +478,7 @@ class DialogLine(models.Model):
         return pick_lang(self, field, lang)
 
 
+
 class DiagramFrame(models.Model):
     step = models.ForeignKey(Step, verbose_name="الخطوة", on_delete=models.CASCADE, related_name="frames")
     order = models.PositiveIntegerField("الترتيب", default=0)
@@ -491,3 +498,19 @@ class DiagramFrame(models.Model):
 
     def loc(self, field, lang="ar"):
         return pick_lang(self, field, lang)
+
+
+class LessonProgress(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="المستخدم", on_delete=models.CASCADE, related_name="lesson_progress")
+    lesson = models.ForeignKey(Lesson, verbose_name="الدرس", on_delete=models.CASCADE, related_name="user_progress")
+    completed_at = models.DateTimeField("تاريخ الإكمال", auto_now_add=True)
+
+    class Meta:
+        ordering = ["-completed_at"]
+        verbose_name = "تقدّم درس"
+        verbose_name_plural = "تقدّم الدروس"
+        constraints = [models.UniqueConstraint(fields=["user", "lesson"], name="uniq_user_lesson_progress")]
+
+    def __str__(self):
+        return f"{self.user} — {self.lesson}"
+

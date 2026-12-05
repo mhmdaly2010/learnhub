@@ -54,7 +54,7 @@
     return out.join('');
   }
 
-  const KEY = 'ls-progress-v1';
+  const KEY = (window.LS && window.LS.progressKey) || 'ls-progress-v1';
   let store = {};
   try { store = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { store = {}; }
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
@@ -559,6 +559,7 @@
       persist();
       window.dispatchEvent(new CustomEvent('ls:progress'));
     }
+    if (window.LS && window.LS.syncProgress) window.LS.syncProgress(D.key);
   }
 
   /* ---------- التنقل ---------- */

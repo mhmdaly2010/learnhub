@@ -17,11 +17,13 @@ var w=innerWidth;document.documentElement.setAttribute('data-layout',w>=1180?'de
 <link rel="stylesheet" href="{% static 'courses/app.css' %}">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 10.6V15.4M8.2 19.4V15.4H23.8V18.6' fill='none' stroke='%231d1b18' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'/%3E%3Crect x='9' y='2.4' width='14' height='8.6' rx='2.6' fill='%23cfe3b2' stroke='%231d1b18' stroke-width='2'/%3E%3Crect x='2' y='19.4' width='12.4' height='9' rx='2.6' fill='%23a9c5e8' stroke='%231d1b18' stroke-width='2'/%3E%3Crect x='17.6' y='19.4' width='12.4' height='9' rx='2.6' fill='%23cbbae6' stroke='%231d1b18' stroke-width='2'/%3E%3C/svg%3E">
 </head>
-<body>
+<body data-uid="{{ user_progress_id }}">
 {% include "courses/_icons.html" %}
 <div class="window">
 <header class="topbar">
+  {% if user.is_authenticated %}
   <button class="menu-btn" type="button" data-drawer-open aria-label="{{ ui.menu_label }}"><svg class="i" width="18" height="18"><use href="#i-menu"/></svg></button>
+  {% endif %}
   <a class="brand" href="{% url 'home' %}" aria-label="{{ ui.home_label }}">
     <svg class="logo" width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
       <path d="M16 10.6V15.4M8.2 19.4V15.4H23.8V18.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
@@ -32,6 +34,7 @@ var w=innerWidth;document.documentElement.setAttribute('data-layout',w>=1180?'de
     <span class="brand__name">{{ ui.brand_1 }} <span>{{ ui.brand_2 }}</span></span>
   </a>
 
+  {% if user.is_authenticated %}
   <nav class="nav" aria-label="{{ ui.nav_label }}">
     <a class="nav__item is-active" href="{% url 'home' %}"><svg class="i" width="16" height="16"><use href="#i-book"/></svg>{{ ui.nav_learn }}</a>
     <button class="nav__item" type="button" data-soon="{{ ui.nav_exercises }}"><svg class="i" width="16" height="16"><use href="#i-gear"/></svg>{{ ui.nav_exercises }}</button>
@@ -44,6 +47,7 @@ var w=innerWidth;document.documentElement.setAttribute('data-layout',w>=1180?'de
     <span class="search__hint">{{ ui.search_hint }}</span>
     <kbd dir="ltr">Ctrl K</kbd>
   </button>
+  {% endif %}
 
   <div class="lang">
     <button class="lang__btn" id="lang-btn" type="button" aria-haspopup="true" aria-expanded="false">
@@ -64,15 +68,46 @@ var w=innerWidth;document.documentElement.setAttribute('data-layout',w>=1180?'de
     <svg class="i i-moon" width="17" height="17"><use href="#i-moon"/></svg><svg class="i i-sun" width="17" height="17"><use href="#i-sun"/></svg>
   </button>
 
-  <a class="credit" href="/admin/" title="{{ ui.admin_title }}">
-    <span class="credit__x"><svg class="i" width="15" height="15"><use href="#i-gear"/></svg></span>
-    <span class="credit__text"><small>{{ ui.admin_sub }}</small><b><span>{{ ui.admin_title }}</span></b></span>
-  </a>
+  {% if user.is_authenticated %}
+    {% if user.is_staff %}
+    <a class="credit" href="/admin/" title="{{ ui.admin_title }}">
+      <span class="credit__x"><svg class="i" width="15" height="15"><use href="#i-gear"/></svg></span>
+      <span class="credit__text"><small>{{ ui.admin_sub }}</small><b><span>{{ ui.admin_title }}</span></b></span>
+    </a>
+    {% endif %}
+    <div class="acct">
+      <button class="acct__btn" id="acct-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="{{ ui.auth_account_menu }}">
+        <span class="acct__avatar">{{ user.first_name|default:user.username|slice:":1"|upper }}</span>
+        <span class="acct__name">{{ user.first_name|default:user.username }}</span>
+        <svg class="i acct__chev" width="12" height="12"><use href="#i-chev-down"/></svg>
+      </button>
+      <div class="acct__menu" id="acct-menu" role="menu" aria-hidden="true">
+        <div class="acct__head">
+          <b>{{ user.first_name|default:user.username }}</b>
+          <span dir="ltr">@{{ user.username }}</span>
+        </div>
+        <a class="acct__item" href="{% url 'profile' %}" role="menuitem"><svg class="i" width="15" height="15"><use href="#i-user"/></svg>{{ ui.nav_profile }}</a>
+        {% if user.is_staff %}
+        <a class="acct__item" href="/admin/" role="menuitem"><svg class="i" width="15" height="15"><use href="#i-gear"/></svg>{{ ui.admin_title }}</a>
+        {% endif %}
+        <form method="post" action="{% url 'logout' %}">
+          {% csrf_token %}
+          <button class="acct__item acct__item--danger" type="submit" role="menuitem"><svg class="i" width="15" height="15"><use href="#i-x"/></svg>{{ ui.nav_logout }}</button>
+        </form>
+      </div>
+    </div>
+  {% else %}
+    <div class="auth-links">
+      <a class="lang__btn" href="{% url 'login' %}">{{ ui.nav_login }}</a>
+      <a class="btn-pop auth-cta" href="{% url 'register' %}">{{ ui.nav_register }}</a>
+    </div>
+  {% endif %}
 </header>
 
 {% block shell %}{% endblock %}
 </div>
 
+{% if user.is_authenticated %}
 <div class="sx" id="sx" hidden>
   <div class="sx__backdrop" data-search-close></div>
   <div class="sx__dialog" role="dialog" aria-modal="true" aria-label="{{ ui.search_label }}">
@@ -89,8 +124,10 @@ var w=innerWidth;document.documentElement.setAttribute('data-layout',w>=1180?'de
     </div>
   </div>
 </div>
+{% endif %}
 <div class="toast" id="toast" role="status" aria-live="polite"><span class="toast__icon"><svg class="i" width="16" height="16"><use href="#i-sparkle"/></svg></span><span class="toast__text" id="toast-text"></span></div>
 
+{{ user_progress_keys|json_script:"user-progress" }}
 {{ ui_js|json_script:"ui-i18n" }}
 <script src="{% static 'courses/progress.js' %}"></script>
 {% block scripts %}{% endblock %}

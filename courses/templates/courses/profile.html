@@ -1,0 +1,85 @@
+{% extends "courses/base.html" %}
+{% block title %}{{ ui.profile_title }} · {{ ui.title_default }}{% endblock %}
+{% block shell %}
+<div class="body">
+  {% include "courses/_tree.html" %}
+  <main class="sheet sheet--page">
+    <div class="lesson-head">
+      <div class="crumb"><a href="{% url 'home' %}">{{ ui.home_crumb }}</a><span>/</span><span>{{ ui.profile_title }}</span></div>
+      <div class="lesson-head__row">
+        <div class="grow">
+          <h1 class="title">{{ user.first_name|default:user.username }}</h1>
+          <p class="subtitle"><span dir="ltr">@{{ user.username }}</span> · {{ ui.profile_member_since }} {{ user.date_joined|date:"Y-m-d" }}</p>
+        </div>
+        <div class="tags">
+          <span class="tag tag--mint">✓ {{ done_all }} / {{ total_all }} {{ ui.done_label }}</span>
+          <span class="tag tag--sand" dir="ltr">{{ pct_all }}%</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="profile-wrap">
+      <section class="profile-block">
+        <h2 class="eyebrow">{{ ui.profile_sections }}</h2>
+        <div class="profile-grid">
+          {% for s in section_stats %}
+          <a class="card cardlink" href="{{ s.url }}">
+            <div class="meta-row" style="margin-top:0">
+              <b>{{ s.name }}</b>
+              <span class="pct" dir="ltr">{{ s.pct }}%</span>
+            </div>
+            <div class="meta-row"><span>{{ s.done }} / {{ s.total }} {{ ui.lesson_unit }}</span></div>
+            <div class="bar"><i style="width:{{ s.pct }}%"></i></div>
+          </a>
+          {% endfor %}
+        </div>
+      </section>
+
+      <div class="profile-split">
+        <section class="card profile-panel">
+          <h2 class="eyebrow">{{ ui.profile_recent }}</h2>
+          {% if recent %}
+          <div class="lessons" style="margin-top:10px">
+            {% for r in recent %}
+            <a class="lesson-row done" href="{{ r.url }}">
+              <span class="num">✓</span>
+              <span class="t"><b>{{ r.title }}</b><small>{{ r.course }} · {{ r.at|date:"Y-m-d" }}</small></span>
+              <span class="go">{{ ui.start_cta }} <span aria-hidden="true">{{ ui.start_arrow }}</span></span>
+            </a>
+            {% endfor %}
+          </div>
+          {% else %}
+          <p class="muted-copy" style="margin-top:10px">{{ ui.profile_no_recent }}</p>
+          {% endif %}
+        </section>
+
+        <section class="card profile-panel">
+          <h2 class="eyebrow">{{ ui.profile_edit_title }}</h2>
+          {% if saved %}
+          <div class="auth-ok" role="status">{{ ui.profile_saved }}</div>
+          {% endif %}
+          {% if form.non_field_errors %}
+          <div class="auth-errors" role="alert">
+            {% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}
+          </div>
+          {% endif %}
+          <form method="post" class="auth-form" style="margin-top:10px" novalidate>
+            {% csrf_token %}
+            <div class="auth-field">
+              <label for="{{ form.first_name.id_for_label }}">{{ form.first_name.label }}</label>
+              {{ form.first_name }}
+              {% for e in form.first_name.errors %}<small class="auth-err">{{ e }}</small>{% endfor %}
+            </div>
+            <div class="auth-field">
+              <label for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+              {{ form.email }}
+              {% for e in form.email.errors %}<small class="auth-err">{{ e }}</small>{% endfor %}
+            </div>
+            <button class="btn-pop auth-submit" type="submit">{{ ui.profile_save_btn }}</button>
+          </form>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+{% endblock %}
