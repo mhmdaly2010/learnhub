@@ -9,7 +9,9 @@ from django.db.models import Max
 
 from .models import Course, DiagramFrame, DialogLine, Lesson, Section, Step, Unit
 
-STEP_TYPES = {"note", "phrase", "dialog", "diagram", "code", "quiz", "build"}
+STEP_TYPES = {"note", "phrase", "dialog", "diagram", "code", "quiz", "build",
+              "flashcards", "gap", "match", "table", "timeline"}
+STAGE_MODES = {"diagram", "interactive"}
 
 
 class ImportErrorList(Exception):
@@ -49,6 +51,8 @@ def validate(data, known_sections=None, known_courses=None, reset=False):
                 errors.append(f"{w2}: لازم يكون كائن {{}}")
                 continue
             c_id = _req(c, "id", w2, errors)
+            if "mode" in c and c["mode"] not in STAGE_MODES:
+                errors.append(f"{w2}: «mode» لازم يكون diagram (رسم متحرك) أو interactive (مسرح تفاعلي)")
             c_exists = (not reset and Course.objects.filter(section__slug=sec_id, slug=c_id).exists()) or (
                 known_courses is not None and (sec_id, c_id) in known_courses
             )
@@ -110,6 +114,56 @@ def _validate_step(st, w, errors):
     elif t == "build":
         _req(st, "prompt", w, errors)
         _req(st, "answer", w, errors)
+    elif t == "flashcards":
+        cards, cards_en = st.get("cards"), st.get("cards_en")
+        if not isinstance(cards, list) or len(cards) < 2:
+            errors.append(f"{w}: «cards» لازم بطاقتين على الأقل، كل بطاقة [الوش, الضهر] أو [الوش, الضهر, تلميح]")
+        elif not all(isinstance(c, list) and len(c) >= 2 and c[0] and c[1] for c in cards):
+            errors.append(f"{w}: كل بطاقة لازم يكون فيها وش وضهر")
+        elif cards_en and (not isinstance(cards_en, list) or len(cards_en) != len(cards)):
+            errors.append(f"{w}: «cards_en» لازم يكون بنفس عدد البطاقات ({len(cards)})")
+    elif t == "gap":
+        sents, answers, opts = st.get("text"), st.get("answer"), st.get("opts")
+        if not isinstance(sents, str) or not sents.strip():
+            errors.append(f"{w}: «text» هو الجملة (أو الجمل) وفيها ___ مكان الفراغ")
+        elif "___" not in sents:
+            errors.append(f"{w}: حدد الفراغ بـ ___ في «text»")
+        if not isinstance(answers, str) or not answers.strip():
+            errors.append(f"{w}: «answer» هو إجابة الفراغ (سطر لكل جملة)")
+        else:
+            n_s, n_a = len([x for x in sents.splitlines() if x.strip()]), len([x for x in answers.splitlines() if x.strip()])
+            if n_s != n_a:
+                errors.append(f"{w}: عدد الإجابات ({n_a}) لازم يساوي عدد الجمل ({n_s})")
+        if opts is not None and (not isinstance(opts, list) or len(opts) < 2):
+            errors.append(f"{w}: «opts» لو موجود لازم خيارين على الأقل")
+        elif opts and len([x for x in sents.splitlines() if x.strip()]) > 1:
+            errors.append(f"{w}: «opts» بتشتغل مع جملة واحدة بس؛ سيبها فاضية لو فيه أكتر من جملة")
+        if opts and isinstance(answers, str):
+            acc = [x.strip() for x in answers.splitlines() if x.strip()]
+            if len(acc) == 1 and not any(str(o).strip() == acc[0] for o in opts):
+                errors.append(f"{w}: الإجابة لازم تكون واحدة من «opts»")
+    elif t == "match":
+        pairs, pairs_en = st.get("pairs"), st.get("pairs_en")
+        if not isinstance(pairs, list) or len(pairs) < 2:
+            errors.append(f"{w}: «pairs» لازم زوجين على الأقل، كل زوج [شمال, يمين]")
+        elif not all(isinstance(p, list) and len(p) >= 2 and p[0] and p[1] for p in pairs):
+            errors.append(f"{w}: كل زوج لازم يكون فيه ناحيتين")
+        elif pairs_en and (not isinstance(pairs_en, list) or len(pairs_en) != len(pairs)):
+            errors.append(f"{w}: «pairs_en» لازم يكون بنفس عدد الأزواج ({len(pairs)})")
+    elif t == "table":
+        head, rows = st.get("head"), st.get("rows")
+        if not isinstance(head, list) or len(head) < 2:
+            errors.append(f"{w}: «head» لازم عمودين على الأقل")
+        elif not isinstance(rows, list) or not rows:
+            errors.append(f"{w}: «rows» لازم صف واحد على الأقل، كل صف قايمة خلايا")
+        elif not all(isinstance(r, list) and len(r) == len(head) for r in rows):
+            errors.append(f"{w}: كل صف لازم يكون فيه {len(head)} خلايا زي «head»")
+    elif t == "timeline":
+        items = st.get("items")
+        if not isinstance(items, list) or len(items) < 2:
+            errors.append(f"{w}: «items» لازم عنصرين على الأقل، كل عنصر [العنوان, الملاحظة] أو [العنوان]")
+        elif not all(isinstance(i, list) and len(i) >= 1 and i[0] for i in items):
+            errors.append(f"{w}: كل عنصر في الخط الزمني لازم يكون فيه عنوان")
 
 
 def _next_order(qs):
@@ -149,6 +203,7 @@ def _apply_data(data, update=False):
         for c in s.get("courses", []):
             course = Course.objects.filter(section=sec, slug=c["id"]).first()
             cdef = dict(name=c.get("name"), name_en=c.get("name_en"), badge=c.get("badge"), color=c.get("color"), speech_lang=c.get("speech"),
+                        stage_mode=c.get("mode"),
                         description=c.get("desc"), description_en=c.get("desc_en"), native_name=c.get("native"),
                         coming_soon=bool(c["soon"]) if "soon" in c else None,
                         is_published=bool(c["published"]) if "published" in c else None)
@@ -231,6 +286,15 @@ def import_many(items, update=False, reset=False, dry_run=False):
     return total
 
 
+def _join_rows(rows):
+    """قايمة صفوف → سطر لكل صف، والخلية مفصولة بـ |"""
+    out = []
+    for r in rows or []:
+        cells = [str(c).replace("|", "/").strip() for c in r]
+        out.append(" | ".join(cells))
+    return "\n".join(out)
+
+
 def _make_step(lesson, order, st):
     t = st["type"]
     step = Step(lesson=lesson, order=order, type=t)
@@ -253,6 +317,32 @@ def _make_step(lesson, order, st):
     elif t == "diagram":
         step.title, step.diagram_nodes = st.get("title", ""), "\n".join(st["nodes"])
         step.title_en, step.diagram_nodes_en = st.get("title_en", ""), "\n".join(st.get("nodes_en") or [])
+    elif t == "flashcards":
+        step.title, step.text = st.get("title", ""), st.get("text") or ""
+        step.title_en, step.text_en = st.get("title_en", ""), st.get("text_en") or ""
+        step.cards = _join_rows(st["cards"])
+        step.cards_en = _join_rows(st.get("cards_en") or [])
+    elif t == "gap":
+        # «text» هو الجملة/الجمل اللي فيها الفراغ، و«note» هي ملاحظة اللوحة الجانبية
+        step.title, step.text = st.get("title", ""), st.get("note") or ""
+        step.title_en, step.text_en = st.get("title_en", ""), st.get("note_en") or ""
+        step.gap_text, step.gap_text_en = st["text"], st.get("text_en") or ""
+        step.gap_answer = st["answer"]
+        step.gap_options, step.gap_options_en = "\n".join(st.get("opts") or []), "\n".join(st.get("opts_en") or [])
+    elif t == "match":
+        step.title, step.text = st.get("title", ""), st.get("text") or ""
+        step.title_en, step.text_en = st.get("title_en", ""), st.get("text_en") or ""
+        step.pairs, step.pairs_en = _join_rows(st["pairs"]), _join_rows(st.get("pairs_en") or [])
+    elif t == "table":
+        step.title, step.text = st.get("title", ""), st.get("text") or ""
+        step.title_en, step.text_en = st.get("title_en", ""), st.get("text_en") or ""
+        step.table_head, step.table_head_en = _join_rows([st["head"]]), _join_rows([st["head_en"]] if st.get("head_en") else [])
+        step.table_rows, step.table_rows_en = _join_rows(st["rows"]), _join_rows(st.get("rows_en") or [])
+    elif t == "timeline":
+        step.title, step.text = st.get("title", ""), st.get("text") or ""
+        step.title_en, step.text_en = st.get("title_en", ""), st.get("text_en") or ""
+        step.timeline_items = _join_rows(st["items"])
+        step.timeline_items_en = _join_rows(st.get("items_en") or [])
     step.chapter = st.get("chapter") if st.get("chapter") in ("problem", "idea", "technique", "solution", "review", "warn") else ""
     co = st.get("callout")
     if isinstance(co, str):

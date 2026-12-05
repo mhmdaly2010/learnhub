@@ -4,6 +4,11 @@
 كل أنواع الخطوات اللي كانت في النسخة الأولى مدعومة:
 note (شرح) / phrase (بطاقة عبارة بنطق) / dialog (حوار) / diagram (رسم متحرك)
 / code (كود) / quiz (سؤال اختيار) / build (ترتيب جملة)
++ أنواع المسرح التفاعلي لكورسات اللغات (اختيارية، متاحة لكل الكورسات):
+flashcards (بطاقات بتتقلب) / gap (إكمال فراغ) / match (توصيل) / table (جدول) / timeline (خط زمني)
+
+كل كورس بيختار شكل المسرح: «رسم متحرك» للبرمجة والتقنية، أو «مسرح تفاعلي» للغات.
+الملفات القديمة اللي مش محدّدة شكل المسرح بتفضل على الرسم المتحرك زي ما هي.
 """
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -60,6 +65,11 @@ class Course(models.Model):
                                    help_text="لبطاقات العبارات بالنطق: en-US أو de-DE أو fr-FR. اتركه فاضي لو مش كورس لغة.")
     description = models.TextField("وصف الكورس", blank=True)
     description_en = models.TextField("وصف الكورس (إنجليزي)", blank=True, default="")
+    stage_mode = models.CharField(
+        "شكل المسرح", max_length=12, default="diagram",
+        choices=[("diagram", "رسم متحرك (برمجة وتقنية)"), ("interactive", "مسرح تفاعلي (لغات)")],
+        help_text="الرسم المتحرك هو الافتراضي لكورسات البرمجة. المسرح التفاعلي لكورسات اللغات: بطاقات بتتقلب، ترتيب جملة بالسحب، إكمال فراغ، توصيل، جداول، وخط زمني بيتحرك مع الخطوات.",
+    )
     coming_soon = models.BooleanField("قريباً (غير متاح بعد)", default=False)
     order = models.PositiveIntegerField("الترتيب", default=0)
     is_published = models.BooleanField("منشور", default=True)
@@ -142,6 +152,7 @@ class Lesson(models.Model):
 
 class Step(models.Model):
     NOTE, PHRASE, DIALOG, DIAGRAM, CODE, QUIZ, BUILD = "note", "phrase", "dialog", "diagram", "code", "quiz", "build"
+    FLASHCARDS, GAP, MATCH, TABLE, TIMELINE = "flashcards", "gap", "match", "table", "timeline"
     TYPES = [
         (NOTE, "شرح (بطاقة نص)"),
         (PHRASE, "بطاقة عبارة (مع نطق ومعنى)"),
@@ -149,11 +160,16 @@ class Step(models.Model):
         (DIAGRAM, "رسم متحرك خطوة بخطوة"),
         (CODE, "كود مع الناتج"),
         (QUIZ, "سؤال اختيار من متعدد"),
-        (BUILD, "ترتيب جملة"),
+        (BUILD, "ترتيب جملة (بالسحب أو بالضغط)"),
+        (FLASHCARDS, "بطاقات بتتقلب (كلمات ومعاني)"),
+        (GAP, "إكمال فراغ"),
+        (MATCH, "توصيل كلمة بمعناها"),
+        (TABLE, "جدول منظم (تصريفات وقواعد)"),
+        (TIMELINE, "خط زمني بيتحرك مع الخطوات"),
     ]
     lesson = models.ForeignKey(Lesson, verbose_name="الدرس", on_delete=models.CASCADE, related_name="steps")
     order = models.PositiveIntegerField("الترتيب", default=0)
-    type = models.CharField("نوع الخطوة", max_length=10, choices=TYPES, default=NOTE)
+    type = models.CharField("نوع الخطوة", max_length=12, choices=TYPES, default=NOTE)
 
     # شرح / رسم / كود: العنوان.  شرح: النص.  عبارة: ملاحظة.  كود: الشرح.
     title = models.CharField("العنوان", max_length=200, blank=True)
@@ -205,6 +221,34 @@ class Step(models.Model):
     build_answer = models.CharField("الجملة الصحيحة", max_length=300, blank=True)
     build_extra = models.CharField("كلمات زيادة مشتتة (مفصولة بمسافة)", max_length=300, blank=True)
 
+    # ---------- المسرح التفاعلي (كورسات اللغات) ----------
+    # بطاقات بتتقلب: بطاقة في كل سطر «الوش | الضهر | تلميح اختياري»
+    cards = models.TextField("البطاقات (الوش | الضهر | تلميح اختياري)", blank=True,
+                             help_text="بطاقة في كل سطر: الكلمة الإنجليزية | المعنى | تلميح اختياري.")
+    cards_en = models.TextField("البطاقات (إنجليزي)", blank=True, default="",
+                                help_text="نفس عدد البطاقات وبنفس الترتيب.")
+    # إكمال فراغ: جملة في كل سطر فيها ___، والإجابة في نفس ترتيب السطر
+    gap_text = models.TextField("جمل الفراغ (سطر لكل جملة، فيها ___)", blank=True)
+    gap_text_en = models.TextField("جمل الفراغ (إنجليزي)", blank=True, default="")
+    gap_answer = models.TextField("إجابات الفراغ (سطر لكل إجابة)", blank=True,
+                                  help_text="سطر لكل جملة بنفس ترتيبها. أكتر من إجابة مقبولة لنفس السطر: افصل بينهم بـ |")
+    gap_options = models.TextField("اختيارات الفراغ (اختياري، سطر لكل اختيار)", blank=True,
+                                   help_text="لو فاضي الطالب بيكتب الإجابة بنفسه. لو مليان بيختار من الاختيارات (لجملة واحدة بس).")
+    gap_options_en = models.TextField("اختيارات الفراغ (إنجليزي)", blank=True, default="")
+    # توصيل
+    pairs = models.TextField("أزواج التوصيل (شمال | يمين)", blank=True,
+                             help_text="زوج في كل سطر: الكلمة الإنجليزية | معناها بالعربي.")
+    pairs_en = models.TextField("أزواج التوصيل (إنجليزي)", blank=True, default="")
+    # جدول
+    table_head = models.CharField("رأس الجدول (عمود | عمود)", max_length=300, blank=True)
+    table_head_en = models.CharField("رأس الجدول (إنجليزي)", max_length=300, blank=True, default="")
+    table_rows = models.TextField("صفوف الجدول (خلية | خلية)", blank=True, help_text="صف في كل سطر.")
+    table_rows_en = models.TextField("صفوف الجدول (إنجليزي)", blank=True, default="")
+    # خط زمني
+    timeline_items = models.TextField("عناصر الخط الزمني (عنوان | ملاحظة)", blank=True,
+                                      help_text="عنصر في كل سطر. كل عنصر بيتفعّل لوحده مع الخطوة.")
+    timeline_items_en = models.TextField("عناصر الخط الزمني (إنجليزي)", blank=True, default="")
+
     class Meta:
         ordering = ["order", "id"]
         verbose_name = "خطوة"
@@ -217,6 +261,18 @@ class Step(models.Model):
     @staticmethod
     def _lines(value):
         return [ln.strip() for ln in (value or "").splitlines() if ln.strip()]
+
+    @staticmethod
+    def _rows(value):
+        """سطر لكل صف، والخلية مفصولة بـ | (أو بـ · لو مفيش |)."""
+        rows = []
+        for ln in (value or "").splitlines():
+            ln = ln.strip()
+            if not ln:
+                continue
+            cells = [c.strip() for c in (ln.split("|") if "|" in ln else ln.split("·"))]
+            rows.append([c for c in cells])
+        return rows
 
     def clean(self):
         t = self.type
@@ -246,6 +302,48 @@ class Step(models.Model):
         elif t == self.DIAGRAM:
             if len(self._lines(self.diagram_nodes)) < 2:
                 err["diagram_nodes"] = "اكتب عنصرين على الأقل (عنصر في كل سطر). بعد كده ضيف الخطوات المتحركة تحت."
+        elif t == self.FLASHCARDS:
+            rows = self._rows(self.cards)
+            if len(rows) < 2:
+                err["cards"] = "اكتب بطاقتين على الأقل (بطاقة في كل سطر: الوش | الضهر)."
+            elif any(len(r) < 2 for r in rows):
+                err["cards"] = "كل بطاقة لازم يكون فيها الوش والضهر مفصولين بـ |"
+            elif len(self._rows(self.cards_en)) not in (0, len(rows)):
+                err["cards_en"] = "البطاقات الإنجليزية لازم تكون بنفس عدد البطاقات العربية."
+        elif t == self.GAP:
+            sentences = self._lines(self.gap_text)
+            answers = self._lines(self.gap_answer)
+            opts = self._lines(self.gap_options)
+            if not sentences:
+                err["gap_text"] = "اكتب الجملة (أو الجمل) وفيها ___ مكان الفراغ."
+            elif not any("___" in x or "…" in x for x in sentences):
+                err["gap_text"] = "حدد الفراغ بـ ___ في الجملة."
+            if not answers:
+                err["gap_answer"] = "اكتب إجابة الفراغ."
+            elif len(answers) != len(sentences):
+                err["gap_answer"] = f"عدد الإجابات ({len(answers)}) لازم يساوي عدد الجمل ({len(sentences)})."
+            if opts and len(sentences) > 1:
+                err["gap_options"] = "الاختيارات بتشتغل مع جملة واحدة بس؛ سيبها فاضية لو فيه أكتر من جملة."
+        elif t == self.MATCH:
+            rows = self._rows(self.pairs)
+            if len(rows) < 2:
+                err["pairs"] = "اكتب زوجين على الأقل (زوج في كل سطر: شمال | يمين)."
+            elif any(len(r) < 2 for r in rows):
+                err["pairs"] = "كل زوج لازم يكون فيه ناحيتين مفصولين بـ |"
+            elif len(self._rows(self.pairs_en)) not in (0, len(rows)):
+                err["pairs_en"] = "الأزواج الإنجليزية لازم تكون بنفس عدد الأزواج العربية."
+        elif t == self.TABLE:
+            head = self._rows(self.table_head)
+            rows = self._rows(self.table_rows)
+            if not head or len(head[0]) < 2:
+                err["table_head"] = "اكتب عمودين على الأقل في رأس الجدول مفصولين بـ |"
+            elif not rows:
+                err["table_rows"] = "اكتب صف واحد على الأقل."
+            elif any(len(r) != len(head[0]) for r in rows):
+                err["table_rows"] = f"كل صف لازم يكون فيه {len(head[0])} خلايا زي رأس الجدول."
+        elif t == self.TIMELINE:
+            if len(self._rows(self.timeline_items)) < 2:
+                err["timeline_items"] = "اكتب عنصرين على الأقل (عنصر في كل سطر)."
         if err:
             raise ValidationError(err)
 
@@ -310,6 +408,47 @@ class Step(models.Model):
             return {"type": "quiz", "q": self.loc("question", lang), "opts": opts, "ans": (self.correct_option or 1) - 1, "why": self.loc("explanation", lang)}
         if t == self.BUILD:
             return {"type": "build", "prompt": self.loc("build_prompt", lang), "answer": self.build_answer, "extra": self.build_extra.split()}
+        if t == self.FLASHCARDS:
+            return {
+                "type": "flashcards",
+                "title": self.loc("title", lang),
+                "text": self.loc("text", lang),
+                "cards": [[c[0], c[1], c[2] if len(c) > 2 else ""] for c in self._rows(self.loc("cards", lang))],
+            }
+        if t == self.GAP:
+            answers = [a.strip() for a in self._lines(self.gap_answer)]
+            opts = self._lines(self.loc("gap_options", lang))
+            return {
+                "type": "gap",
+                "title": self.loc("title", lang),
+                "text": self.loc("text", lang),
+                "sentences": self._lines(self.loc("gap_text", lang)),
+                "answers": [[x.strip() for x in a.split("|") if x.strip()] for a in answers],
+                "opts": opts,
+            }
+        if t == self.MATCH:
+            return {
+                "type": "match",
+                "title": self.loc("title", lang),
+                "text": self.loc("text", lang),
+                "pairs": [[c[0], c[1]] for c in self._rows(self.loc("pairs", lang))],
+            }
+        if t == self.TABLE:
+            head = self._rows(self.loc("table_head", lang))
+            return {
+                "type": "table",
+                "title": self.loc("title", lang),
+                "text": self.loc("text", lang),
+                "head": head[0] if head else [],
+                "rows": self._rows(self.loc("table_rows", lang)),
+            }
+        if t == self.TIMELINE:
+            return {
+                "type": "timeline",
+                "title": self.loc("title", lang),
+                "text": self.loc("text", lang),
+                "items": [[c[0], c[1] if len(c) > 1 else ""] for c in self._rows(self.loc("timeline_items", lang))],
+            }
         return {"type": "note", "title": self.loc("title", lang), "text": self.loc("text", lang)}
 
 

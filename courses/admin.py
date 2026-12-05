@@ -158,7 +158,7 @@ class CourseAdmin(admin.ModelAdmin):
     fieldsets = (
         (None, {"fields": ("section", "name", "name_en", "slug", "description", "description_en", "order", "is_published", "coming_soon")}),
         ("المظهر", {"fields": ("native_name", "badge", "color")}),
-        ("النطق الصوتي (لكورسات اللغات)", {"fields": ("speech_lang",)}),
+        ("المسرح والنطق (لكورسات اللغات)", {"fields": ("stage_mode", "speech_lang")}),
     )
 
 
@@ -217,16 +217,22 @@ class StepAdmin(admin.ModelAdmin):
     list_display = ("__str__", "lesson", "type", "order")
     list_editable = ("order",)
     list_filter = ("type", "lesson__unit__course")
-    search_fields = ("title", "title_en", "text", "text_en", "target", "question", "question_en")
+    search_fields = ("title", "title_en", "text", "text_en", "target", "question", "question_en",
+                     "gap_text", "cards", "pairs", "table_rows")
     inlines = [DialogInline, FrameInline]
     fieldsets = (
         (None, {"fields": ("lesson", "order", "type")}),
-        ("العنوان والنص (شرح / عبارة: ملاحظة / رسم: عنوان / كود: عنوان وشرح)", {"classes": ("g-note", "g-phrase", "g-diagram", "g-code"), "fields": ("title", "title_en", "text", "text_en")}),
+        ("العنوان والنص (شرح / عبارة: ملاحظة / رسم: عنوان / كود: عنوان وشرح)", {"classes": ("g-note", "g-phrase", "g-diagram", "g-code", "g-flashcards", "g-gap", "g-match", "g-table", "g-timeline"), "fields": ("title", "title_en", "text", "text_en")}),
         ("بطاقة عبارة", {"classes": ("g-phrase",), "fields": ("target", "pronunciation", "pronunciation_en", "meaning", "meaning_en", "dots")}),
         ("رسم متحرك (العنوان في خانة العنوان، والخطوات في الجدول تحت)", {"classes": ("g-diagram",), "fields": ("diagram_nodes", "diagram_nodes_en")}),
         ("كود", {"classes": ("g-code",), "fields": ("code", "output")}),
         ("سؤال اختيار", {"classes": ("g-quiz",), "fields": ("question", "question_en", "options", "options_en", "correct_option", "explanation", "explanation_en")}),
-        ("ترتيب جملة", {"classes": ("g-build",), "fields": ("build_prompt", "build_prompt_en", "build_answer", "build_extra")}),
+        ("ترتيب جملة (بالسحب أو بالضغط)", {"classes": ("g-build",), "fields": ("build_prompt", "build_prompt_en", "build_answer", "build_extra")}),
+        ("بطاقات بتتقلب", {"classes": ("g-flashcards",), "fields": ("cards", "cards_en")}),
+        ("إكمال فراغ", {"classes": ("g-gap",), "fields": ("gap_text", "gap_text_en", "gap_answer", "gap_options", "gap_options_en")}),
+        ("توصيل", {"classes": ("g-match",), "fields": ("pairs", "pairs_en")}),
+        ("جدول منظم", {"classes": ("g-table",), "fields": ("table_head", "table_head_en", "table_rows", "table_rows_en")}),
+        ("خط زمني", {"classes": ("g-timeline",), "fields": ("timeline_items", "timeline_items_en")}),
         ("شرح اللوحة الجانبية (اختياري، لكل الأنواع)", {"classes": ("collapse",), "fields": ("chapter", "callout_kind", "callout", "callout_en", "changes", "changes_en", "metrics", "metrics_en")}),
     )
 
