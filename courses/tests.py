@@ -10,6 +10,7 @@ class PlatformTests(TestCase):
     def setUpTestData(cls):
         call_command("seed_content", verbosity=0)
         cls.student = get_user_model().objects.create_user("student", "student@example.com", "pw12345!x")
+        cls.student.enrolled_courses.set(Course.objects.all())
 
     def setUp(self):
         self.client.force_login(self.student)
@@ -185,6 +186,7 @@ class PlatformTests(TestCase):
         # Fallback to Arabic when an item has no English translation
         ar_only_sec = Section.objects.create(slug="ar-only", name="قسم عربي فقط")
         ar_only_crs = Course.objects.create(section=ar_only_sec, slug="ar-c", name="كورس عربي")
+        ar_only_crs.students.add(self.student)
         from .models import Unit
         ar_only_unit = Unit.objects.create(course=ar_only_crs, title="وحدة عربي")
         ar_only_les = Lesson.objects.create(unit=ar_only_unit, slug="ar-l", title="درس عربي")
@@ -251,6 +253,7 @@ class ImportTests(TestCase):
         self.assertEqual(Lesson.objects.count(), 14)
         self.assertEqual(Section.objects.get(slug="web").order, 4)
         u = get_user_model().objects.create_user("imp_u", "imp@example.com", "pw12345!x")
+        u.enrolled_courses.add(Course.objects.get(slug="http"))
         self.client.force_login(u)
         self.assertContains(self.client.get("/s/web/http/request-response/"), "lesson-data")
 
@@ -556,6 +559,7 @@ class InteractiveStageTests(TestCase):
         from .importer import import_data
         import_data(LANG_IMPORT)
         cls.student = get_user_model().objects.create_user("lang_student", "lang@example.com", "pw12345!x")
+        cls.student.enrolled_courses.set(Course.objects.all())
 
     def setUp(self):
         self.client.force_login(self.student)
@@ -744,6 +748,8 @@ class AuthTests(TestCase):
         U = get_user_model()
         u1 = U.objects.create_user("u1", "u1@example.com", "StrongPass123!", first_name="User One")
         u2 = U.objects.create_user("u2", "u2@example.com", "StrongPass123!")
+        u1.enrolled_courses.set(Course.objects.all())
+        u2.enrolled_courses.set(Course.objects.all())
         staff = U.objects.create_user("staffer", "staff@example.com", "StrongPass123!", is_staff=True)
 
         # Student does not see admin link
@@ -782,3 +788,143 @@ class AuthTests(TestCase):
         self.client.force_login(u2)
         self.assertEqual(self.client.get("/api/progress/").json()["completed"], [])
         self.assertContains(self.client.get("/profile/"), "0 / 13")
+
+
+class EnrollmentTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_content", verbosity=0)
+
+    def test_bidirectional_m2m_and_access_control(self):
+        import json
+        U = get_user_model()
+        unenrolled = U.objects.create_user("free", "free@example.com", "StrongPass123!")
+        partial = U.objects.create_user("partial", "partial@example.com", "StrongPass123!")
+        staff = U.objects.create_user("staff", "staff@example.com", "StrongPass123!", is_staff=True)
+
+        en_course = Course.objects.get(section__slug="lang", slug="en")
+        de_course = Course.objects.get(section__slug="lang", slug="de")
+        sd_course = Course.objects.get(section__slug="sd", slug="sd")
+        sd_lesson = sd_course.published_lessons().first()
+        en_lesson = en_course.published_lessons().first()
+        de_lesson = de_course.published_lessons().first()
+
+        # Unenrolled student sees empty home without admin link and 404 on courses/sections/lessons
+        self.client.force_login(unenrolled)
+        home = self.client.get("/")
+        self.assertEqual(home.status_code, 200)
+        self.assertContains(home, "مفيش كورسات مسجّلة لحسابك لسه.")
+        self.assertNotContains(home, 'href="/admin/"')
+        self.assertEqual(self.client.get("/s/lang/").status_code, 404)
+        self.assertEqual(self.client.get("/s/lang/en/").status_code, 404)
+        self.assertEqual(self.client.get(en_lesson.get_absolute_url()).status_code, 404)
+        self.assertEqual(self.client.get("/api/sections/").json(), [])
+        self.assertEqual(self.client.get("/api/courses/").json(), [])
+        self.assertEqual(self.client.get("/api/search-index/").json()["lessons"], [])
+        self.assertEqual(self.client.get("/api/search/", {"q": "Balancer"}).json()["results"], [])
+        self.assertEqual(self.client.get(f"/api/lessons/{en_lesson.id}/").status_code, 404)
+
+        # Cannot record progress for unenrolled lessons
+        prog = self.client.post(
+            "/api/progress/",
+            data=json.dumps({"key": f"lang/en/{en_lesson.slug}"}),
+            content_type="application/json",
+        )
+        self.assertEqual(prog.status_code, 200)
+        self.assertEqual(prog.json()["completed"], [])
+        self.assertEqual(LessonProgress.objects.filter(user=unenrolled).count(), 0)
+
+        # Link user <-> course (partially enrolled only in lang/en)
+        en_course.students.add(partial)
+        self.assertEqual(list(partial.enrolled_courses.all()), [en_course])
+        self.assertIn(partial, en_course.students.all())
+
+        self.client.force_login(partial)
+        # Home redirects/renders the only accessible lesson's course
+        p_home = self.client.get("/")
+        self.assertEqual(p_home.status_code, 200)
+        self.assertNotContains(p_home, "تصميم الأنظمة")
+        self.assertContains(p_home, "اللغات")
+        # Section page lists only enrolled courses (1 course -> redirects to /s/lang/en/)
+        self.assertEqual(self.client.get("/s/lang/", follow=False).status_code, 302)
+        self.assertEqual(self.client.get("/s/lang/en/").status_code, 200)
+        self.assertEqual(self.client.get(en_lesson.get_absolute_url()).status_code, 200)
+        # Unenrolled section/course/lesson return 404
+        self.assertEqual(self.client.get("/s/sd/").status_code, 404)
+        self.assertEqual(self.client.get("/s/lang/de/").status_code, 404)
+        self.assertEqual(self.client.get(de_lesson.get_absolute_url()).status_code, 404)
+        self.assertEqual(self.client.get(sd_lesson.get_absolute_url()).status_code, 404)
+
+        # APIs & search only return enrolled content
+        secs = self.client.get("/api/sections/").json()
+        self.assertEqual(len(secs), 1)
+        self.assertEqual([c["slug"] for c in secs[0]["courses"]], ["en"])
+        self.assertEqual([c["slug"] for c in self.client.get("/api/courses/").json()], ["en"])
+        self.assertEqual(self.client.get(f"/api/lessons/{en_lesson.id}/").status_code, 200)
+        self.assertEqual(self.client.get(f"/api/lessons/{de_lesson.id}/").status_code, 404)
+        self.assertEqual(self.client.get("/api/search/", {"q": "Balancer"}).json()["results"], [])
+        idx_keys = [row["key"] for row in self.client.get("/api/search-index/").json()["lessons"]]
+        self.assertTrue(all(k.startswith("lang/en/") for k in idx_keys))
+
+        # Staff sees all courses without explicit enrollment
+        self.client.force_login(staff)
+        self.assertEqual(len(self.client.get("/api/sections/").json()), 4)
+        self.assertEqual(self.client.get(sd_lesson.get_absolute_url()).status_code, 200)
+
+    def test_admin_two_way_course_user_linking(self):
+        U = get_user_model()
+        student = U.objects.create_user("linked_u", "linked@example.com", "StrongPass123!")
+        admin_user = U.objects.create_superuser("adm", "adm@example.com", "StrongPass123!")
+        self.client.force_login(admin_user)
+
+        c1 = Course.objects.get(section__slug="sd", slug="sd")
+        c2 = Course.objects.get(section__slug="py", slug="py")
+
+        # 1. Link student from CourseAdmin change view
+        c_url = f"/admin/courses/course/{c1.id}/change/"
+        c_get = self.client.get(c_url)
+        self.assertEqual(c_get.status_code, 200)
+        c_post = self.client.post(c_url, {
+            "section": c1.section_id,
+            "name": c1.name,
+            "name_en": c1.name_en,
+            "slug": c1.slug,
+            "description": c1.description,
+            "description_en": c1.description_en,
+            "order": c1.order,
+            "is_published": "on" if c1.is_published else "",
+            "native_name": c1.native_name,
+            "badge": c1.badge,
+            "color": c1.color,
+            "stage_mode": c1.stage_mode,
+            "speech_lang": c1.speech_lang,
+            "students": [student.id],
+            "units-TOTAL_FORMS": 0,
+            "units-INITIAL_FORMS": 0,
+            "units-MIN_NUM_FORMS": 0,
+            "units-MAX_NUM_FORMS": 1000,
+        })
+        self.assertEqual(c_post.status_code, 302)
+        self.assertEqual(list(student.enrolled_courses.all()), [c1])
+
+        # 2. Update enrolled courses from UserAdmin change view
+        u_url = f"/admin/auth/user/{student.id}/change/"
+        u_get = self.client.get(u_url)
+        self.assertEqual(u_get.status_code, 200)
+        self.assertContains(u_get, "الكورسات")
+        dj = student.date_joined
+        u_post = self.client.post(u_url, {
+            "username": student.username,
+            "password": student.password,
+            "first_name": "",
+            "last_name": "",
+            "email": student.email,
+            "is_active": "on",
+            "date_joined_0": dj.strftime("%Y-%m-%d"),
+            "date_joined_1": dj.strftime("%H:%M:%S"),
+            "courses": [c2.id],
+        })
+        self.assertEqual(u_post.status_code, 302)
+        self.assertEqual(list(student.enrolled_courses.all()), [c2])
+        self.assertNotIn(student, c1.students.all())
+        self.assertIn(student, c2.students.all())

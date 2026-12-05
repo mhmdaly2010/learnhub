@@ -75,6 +75,12 @@ class Course(models.Model):
     coming_soon = models.BooleanField("قريباً (غير متاح بعد)", default=False)
     order = models.PositiveIntegerField("الترتيب", default=0)
     is_published = models.BooleanField("منشور", default=True)
+    students = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        verbose_name="الطلاب المسجلون",
+        related_name="enrolled_courses",
+        blank=True,
+    )
 
     class Meta:
         ordering = ["order", "id"]
@@ -513,4 +519,35 @@ class LessonProgress(models.Model):
 
     def __str__(self):
         return f"{self.user} — {self.lesson}"
+
+
+def accessible_courses(user):
+    qs = Course.objects.filter(is_published=True, section__is_published=True).order_by("order", "id")
+    if user is None or not user.is_authenticated:
+        return qs.none()
+    if user.is_staff or user.is_superuser:
+        return qs
+    return qs.filter(students=user).distinct()
+
+
+def accessible_sections(user):
+    qs = Section.objects.filter(is_published=True).order_by("order", "id")
+    if user is None or not user.is_authenticated:
+        return qs.none()
+    if user.is_staff or user.is_superuser:
+        return qs
+    return qs.filter(courses__is_published=True, courses__students=user).distinct()
+
+
+def accessible_lessons(user):
+    qs = Lesson.objects.filter(
+        is_published=True,
+        unit__course__is_published=True,
+        unit__course__section__is_published=True,
+    )
+    if user is None or not user.is_authenticated:
+        return qs.none()
+    if user.is_staff or user.is_superuser:
+        return qs
+    return qs.filter(unit__course__students=user).distinct()
 

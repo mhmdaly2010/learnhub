@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
 from .i18n import get_lang
-from .models import Course, Lesson, Section
+from .models import Course, Lesson, Section, accessible_courses
 
 
 def _req_lang(serializer):
@@ -108,4 +108,6 @@ class SectionSerializer(serializers.ModelSerializer):
         return obj.loc("description", _req_lang(self))
 
     def get_courses(self, obj):
-        return CourseListSerializer(obj.courses.filter(is_published=True), many=True, context=self.context).data
+        req = self.context.get("request")
+        qs = accessible_courses(req.user).filter(section=obj) if req is not None else obj.courses.filter(is_published=True)
+        return CourseListSerializer(qs, many=True, context=self.context).data

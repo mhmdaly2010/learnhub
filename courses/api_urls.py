@@ -2,15 +2,17 @@ from django.urls import path
 from rest_framework import routers, viewsets
 
 from . import views
-from .models import Course, Lesson, Section
+from .models import accessible_courses, accessible_lessons, accessible_sections
 from .serializers import (CourseDetailSerializer, CourseListSerializer, LessonDetailSerializer, SectionSerializer)
 
 
 class SectionViewSet(viewsets.ReadOnlyModelViewSet):
     """GET /api/sections/  و  /api/sections/<slug>/"""
-    queryset = Section.objects.filter(is_published=True)
     serializer_class = SectionSerializer
     lookup_field = "slug"
+
+    def get_queryset(self):
+        return accessible_sections(self.request.user)
 
 
 class CourseViewSet(viewsets.ReadOnlyModelViewSet):
@@ -18,7 +20,7 @@ class CourseViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = CourseListSerializer
 
     def get_queryset(self):
-        qs = Course.objects.filter(is_published=True, section__is_published=True).select_related("section")
+        qs = accessible_courses(self.request.user).select_related("section")
         sec = self.request.query_params.get("section")
         return qs.filter(section__slug=sec) if sec else qs
 
@@ -31,7 +33,7 @@ class LessonViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = LessonDetailSerializer
 
     def get_queryset(self):
-        return Lesson.objects.filter(is_published=True, unit__course__is_published=True).select_related("unit__course__section")
+        return accessible_lessons(self.request.user).select_related("unit__course__section")
 
     def list(self, request, *a, **kw):
         from rest_framework.response import Response

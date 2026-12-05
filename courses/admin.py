@@ -4,6 +4,10 @@ from pathlib import Path
 
 from django import forms
 from django.contrib import admin, messages
+from django.contrib.admin.widgets import FilteredSelectMultiple
+from django.contrib.auth import get_user_model
+from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+from django.contrib.auth.forms import UserChangeForm
 from django.http import FileResponse
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
@@ -150,16 +154,22 @@ class UnitInline(admin.TabularInline):
 
 @admin.register(Course)
 class CourseAdmin(admin.ModelAdmin):
-    list_display = ("name", "name_en", "section", "badge", "order", "is_published", "coming_soon")
+    list_display = ("name", "name_en", "section", "badge", "student_count", "order", "is_published", "coming_soon")
     list_editable = ("order", "is_published", "coming_soon")
     list_filter = ("section", "is_published")
     search_fields = ("name", "name_en", "native_name", "slug")
+    filter_horizontal = ("students",)
     inlines = [UnitInline]
     fieldsets = (
         (None, {"fields": ("section", "name", "name_en", "slug", "description", "description_en", "order", "is_published", "coming_soon")}),
         ("المظهر", {"fields": ("native_name", "badge", "color")}),
         ("المسرح والنطق (لكورسات اللغات)", {"fields": ("stage_mode", "speech_lang")}),
+        ("الطلاب", {"fields": ("students",)}),
     )
+
+    @admin.display(description="الطلاب")
+    def student_count(self, obj):
+        return obj.students.count()
 
 
 class LessonInline(admin.TabularInline):
@@ -245,3 +255,52 @@ class LessonProgressAdmin(admin.ModelAdmin):
     list_display = ("user", "lesson", "completed_at")
     list_filter = ("lesson__unit__course__section", "lesson__unit__course")
     search_fields = ("user__username", "user__email", "lesson__title")
+
+
+User = get_user_model()
+
+
+class UserCoursesChangeForm(UserChangeForm):
+    courses = forms.ModelMultipleChoiceField(
+        queryset=Course.objects.select_related("section").all(),
+        required=False,
+        widget=FilteredSelectMultiple("الكورسات", is_stacked=False),
+        label="الكورسات المسجل بها",
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance and self.instance.pk:
+            self.fields["courses"].initial = self.instance.enrolled_courses.all()
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        old_save_m2m = self.save_m2m
+
+        def _save_courses():
+            old_save_m2m()
+            user.enrolled_courses.set(self.cleaned_data["courses"])
+
+        if commit:
+            user.save()
+            _save_courses()
+        else:
+            self.save_m2m = _save_courses
+        return user
+
+
+try:
+    admin.site.unregister(User)
+except admin.sites.NotRegistered:
+    pass
+
+
+@admin.register(User)
+class StudentUserAdmin(BaseUserAdmin):
+    form = UserCoursesChangeForm
+    list_display = BaseUserAdmin.list_display + ("enrolled_count",)
+    fieldsets = BaseUserAdmin.fieldsets + (("الكورسات", {"fields": ("courses",)}),)
+
+    @admin.display(description="الكورسات")
+    def enrolled_count(self, obj):
+        return obj.enrolled_courses.count()

@@ -29,8 +29,13 @@
       </a>
       {% empty %}
       <div class="card" style="padding:18px">
+        {% if user.is_staff %}
         <b>{{ ui.no_sections }}</b>
         <p style="color:var(--muted);margin:6px 0 0">{{ ui.no_sections_pre }} <a href="/admin/courses/section/add/" style="text-decoration:underline">{{ ui.admin_title }}</a>{{ ui.no_sections_post }}</p>
+        {% else %}
+        <b>{{ ui.no_assigned_courses_title }}</b>
+        <p style="color:var(--muted);margin:6px 0 0">{{ ui.no_assigned_courses_sub }}</p>
+        {% endif %}
       </div>
       {% endfor %}
     </div>

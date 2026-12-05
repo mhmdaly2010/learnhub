@@ -11,7 +11,16 @@ from django.views.decorators.http import require_POST
 
 from .forms import LoginForm, ProfileForm, RegisterForm
 from .i18n import LANG_COOKIE, SUPPORTED_LANGS, UI, get_lang
-from .models import Course, Lesson, LessonProgress, Section, Step
+from .models import (
+    Course,
+    Lesson,
+    LessonProgress,
+    Section,
+    Step,
+    accessible_courses,
+    accessible_lessons,
+    accessible_sections,
+)
 
 
 FOLDERS = ["sand", "violet", "green", "orange", "blue", "teal", "rose", "slate", "olive"]
@@ -31,13 +40,14 @@ def set_lang(request, code):
     return resp
 
 
-def build_tree(active_section=None, active_key=None, active_course=None, active_unit=None, lang="ar"):
+def build_tree(active_section=None, active_key=None, active_course=None, active_unit=None, lang="ar", user=None):
     """شجرة المحتوى اللي بتظهر في الشريط الجانبي: أقسام ← كورسات ← وحدات ← دروس."""
+    sec_qs = accessible_sections(user) if user is not None else Section.objects.filter(is_published=True).order_by("order", "id")
+    crs_qs = accessible_courses(user) if user is not None else _published_courses()
     sections = (
-        Section.objects.filter(is_published=True)
-        .order_by("order", "id")
+        sec_qs
         .prefetch_related(
-            Prefetch("courses", queryset=_published_courses()),
+            Prefetch("courses", queryset=crs_qs),
             Prefetch("courses__units__lessons", queryset=Lesson.objects.filter(is_published=True).order_by("order", "id")),
         )
     )
@@ -175,13 +185,11 @@ def profile_view(request):
     else:
         form = ProfileForm(user=request.user, lang=lang)
 
-    tree = build_tree(lang=lang)
+    tree = build_tree(lang=lang, user=request.user)
     done_qs = (
         LessonProgress.objects.filter(
             user=request.user,
-            lesson__is_published=True,
-            lesson__unit__course__is_published=True,
-            lesson__unit__course__section__is_published=True,
+            lesson__in=accessible_lessons(request.user),
         )
         .select_related("lesson__unit__course__section")
     )
@@ -230,8 +238,8 @@ def profile_view(request):
 def home(request):
     lang = get_lang(request)
     sections = []
-    for s in Section.objects.filter(is_published=True).prefetch_related(
-        Prefetch("courses", queryset=_published_courses())
+    for s in accessible_sections(request.user).prefetch_related(
+        Prefetch("courses", queryset=accessible_courses(request.user))
     ):
         courses = [c for c in s.courses.all() if not c.coming_soon]
         lessons = [l for c in courses for l in c.published_lessons()]
@@ -247,7 +255,7 @@ def home(request):
         })
     first = None
     for sec in sections:
-        for c in [c for c in sec["obj"].courses.filter(is_published=True) if not c.coming_soon]:
+        for c in [c for c in sec["obj"].courses.all() if not c.coming_soon]:
             first = c.published_lessons().first()
             if first:
                 break
@@ -256,15 +264,15 @@ def home(request):
     if first:
         c = first.unit.course
         return lesson(request, c.section.slug, c.slug, first.slug)
-    tree = build_tree(lang=lang)
+    tree = build_tree(lang=lang, user=request.user)
     return render(request, "courses/home.html", {"sections": sections, "tree": tree, "nav": "learn"})
 
 
 @login_required
 def section(request, section_slug):
     lang = get_lang(request)
-    sec = get_object_or_404(Section, slug=section_slug, is_published=True)
-    courses = list(sec.courses.filter(is_published=True))
+    sec = get_object_or_404(accessible_sections(request.user), slug=section_slug)
+    courses = list(accessible_courses(request.user).filter(section=sec))
     if len(courses) == 1 and not courses[0].coming_soon:
         return redirect(courses[0].get_absolute_url())
     items = []
@@ -277,7 +285,7 @@ def section(request, section_slug):
             "count": len(keys),
             "keys": ",".join(keys),
         })
-    tree = build_tree(active_section=sec.slug, lang=lang)
+    tree = build_tree(active_section=sec.slug, lang=lang, user=request.user)
     return render(request, "courses/section.html", {
         "section": sec,
         "section_name": sec.loc("name", lang),
@@ -292,11 +300,9 @@ def section(request, section_slug):
 def course(request, section_slug, course_slug):
     lang = get_lang(request)
     c = get_object_or_404(
-        Course.objects.select_related("section"),
+        accessible_courses(request.user).select_related("section"),
         section__slug=section_slug,
         slug=course_slug,
-        is_published=True,
-        section__is_published=True,
     )
     if c.coming_soon:
         raise Http404
@@ -317,7 +323,7 @@ def course(request, section_slug, course_slug):
                     "steps": l.steps.count(),
                 } for l in lessons],
             })
-    tree = build_tree(active_section=c.section.slug, active_course=c.slug, lang=lang)
+    tree = build_tree(active_section=c.section.slug, active_course=c.slug, lang=lang, user=request.user)
     return render(request, "courses/course.html", {
         "course": c,
         "section": c.section,
@@ -354,11 +360,9 @@ def _learn_list(lesson, lang="ar"):
 def lesson(request, section_slug, course_slug, lesson_slug):
     lang = get_lang(request)
     c = get_object_or_404(
-        Course.objects.select_related("section"),
+        accessible_courses(request.user).select_related("section"),
         section__slug=section_slug,
         slug=course_slug,
-        is_published=True,
-        section__is_published=True,
     )
     les = get_object_or_404(Lesson, unit__course=c, slug=lesson_slug, is_published=True)
     ordered = list(c.published_lessons())
@@ -388,7 +392,7 @@ def lesson(request, section_slug, course_slug, lesson_slug):
             "level": UI[lang]["level_beginner"] if idx < 3 else UI[lang]["level_intermediate"],
         },
     }
-    tree = build_tree(active_section=c.section.slug, active_course=c.slug, active_unit=les.unit_id, active_key=data["key"], lang=lang)
+    tree = build_tree(active_section=c.section.slug, active_course=c.slug, active_unit=les.unit_id, active_key=data["key"], lang=lang, user=request.user)
     return render(request, "courses/lesson.html", {
         "course": c,
         "section": c.section,
@@ -410,8 +414,12 @@ def search_index(request):
         return JsonResponse({"detail": "Authentication required."}, status=401)
     lang = get_lang(request)
     out = []
-    qs = Lesson.objects.filter(is_published=True, unit__course__is_published=True, unit__course__coming_soon=False,
-                               unit__course__section__is_published=True).select_related("unit__course__section").prefetch_related("steps")
+    qs = (
+        accessible_lessons(request.user)
+        .filter(unit__course__coming_soon=False)
+        .select_related("unit__course__section")
+        .prefetch_related("steps")
+    )
     qs = qs.order_by("unit__course__section__order", "unit__course__order", "unit__order", "order")
     for l in qs:
         c = l.unit.course
@@ -454,7 +462,8 @@ def search(request):
     ql = q.lower()
     results = []
     seen = set()
-    for l in Lesson.objects.filter(is_published=True, unit__course__is_published=True).select_related("unit__course__section"):
+    allowed_lessons = accessible_lessons(request.user)
+    for l in allowed_lessons.select_related("unit__course__section"):
         key = l.pk
         hay = " ".join(p for p in [l.title, l.title_en, l.description, l.description_en] if p).lower()
         if ql in hay:
@@ -469,7 +478,7 @@ def search(request):
                 })
     if len(results) < 12:
         steps = (
-            Step.objects.filter(lesson__is_published=True)
+            Step.objects.filter(lesson__in=allowed_lessons)
             .select_related("lesson__unit__course__section")
             .filter(_step_q(q))
             .order_by("lesson__order", "order")[:20]
@@ -513,9 +522,7 @@ def _completed_keys(user):
     rows = (
         LessonProgress.objects.filter(
             user=user,
-            lesson__is_published=True,
-            lesson__unit__course__is_published=True,
-            lesson__unit__course__section__is_published=True,
+            lesson__in=accessible_lessons(user),
         )
         .select_related("lesson__unit__course__section")
     )
@@ -541,18 +548,16 @@ def user_progress(request):
         keys.append(payload["key"])
     if isinstance(payload.get("keys"), list):
         keys.extend(k for k in payload["keys"] if isinstance(k, str))
+    allowed = accessible_lessons(request.user)
     for k in keys[:50]:
         parts = [p.strip() for p in k.split("/") if p.strip()]
         if len(parts) != 3:
             continue
         sec_slug, crs_slug, les_slug = parts
-        les = Lesson.objects.filter(
+        les = allowed.filter(
             slug=les_slug,
-            is_published=True,
             unit__course__slug=crs_slug,
-            unit__course__is_published=True,
             unit__course__section__slug=sec_slug,
-            unit__course__section__is_published=True,
         ).first()
         if les is not None:
             LessonProgress.objects.get_or_create(user=request.user, lesson=les)

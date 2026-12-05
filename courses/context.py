@@ -1,7 +1,7 @@
 from django.conf import settings
 
 from .i18n import OTHER_LANGS, UI, UI_JS, get_lang
-from .models import LessonProgress
+from .models import LessonProgress, accessible_lessons
 
 
 def ui(request):
@@ -14,9 +14,7 @@ def ui(request):
         rows = (
             LessonProgress.objects.filter(
                 user=user,
-                lesson__is_published=True,
-                lesson__unit__course__is_published=True,
-                lesson__unit__course__section__is_published=True,
+                lesson__in=accessible_lessons(user),
             )
             .select_related("lesson__unit__course__section")
         )
