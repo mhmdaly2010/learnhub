@@ -266,6 +266,24 @@
   }
 
   /* ---------- المشهد ---------- */
+  const NS = 'http://www.w3.org/2000/svg';
+  const ICON = { crowd: 'user', laptop: 'user', balancer: 'balance', database: 'database', cache: 'bolt', cdn: 'cloud', queue: 'queue', shield: 'shield', window: 'window', server: 'server', box: 'box' };
+  const FAIL_RE = /(وقع|يقع|وقعت|فشل|يفشل|عطل|تعطل|مات|بيموت|خطأ|غلط|crash|fail|down|error|timeout)/i;
+  const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+
+  function layout(n) {
+    const DX = 200, DY = 200;
+    const cols = n <= 4 ? n : Math.ceil(n / 2);
+    return Array.from({ length: n }, (_, i) => {
+      const row = Math.floor(i / cols);
+      const c0 = i % cols;
+      const col = row % 2 ? cols - 1 - c0 : c0;
+      const x = col * DX + (row % 2 ? DX * 0.35 : 0);
+      const y = row * DY + (col % 2 ? -52 : 0);
+      return { x, y };
+    });
+  }
+
   function Scene(host, opts) {
     const isStatic = !!opts.static;
     const nodes = (opts.nodes || []).slice();
@@ -273,154 +291,302 @@
     const n = nodes.length;
     if (!n || !host) return null;
 
-    const marginX = 60;
-    const spanX = VB.w - marginX * 2;
-    const stepX = n > 1 ? spanX / (n - 1) : 0;
-    const pos = nodes.map((name, i) => {
-      const x = VB.w - marginX - i * stepX; // RTL: البداية من اليمين
-      const wave = Math.sin((i / Math.max(1, n - 1)) * Math.PI * 1.55);
-      const y = 300 - wave * 30;
-      return { x, y, kind: kindOf(name), name };
+    const pos = layout(n).map((p, i) => ({ x: p.x, y: p.y, kind: ((opts.kinds && opts.kinds[i]) || kindOf(nodes[i])), name: nodes[i] }));
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    pos.forEach((p) => {
+      const h = HEIGHT[p.kind] || 90;
+      minX = Math.min(minX, p.x - 92); maxX = Math.max(maxX, p.x + 92);
+      minY = Math.min(minY, p.y - h - 40); maxY = Math.max(maxY, p.y + 74);
     });
+    let vw = maxX - minX, vh = maxY - minY;
+    const MINW = 640, MINH = 400;
+    const cxm = (minX + maxX) / 2, cym = (minY + maxY) / 2;
+    vw = Math.max(vw + 30, MINW); vh = Math.max(vh + 30, MINH);
+    const VBX = cxm - vw / 2, VBY = cym - vh / 2;
 
-    const svgNS = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(svgNS, 'svg');
-    svg.setAttribute('viewBox', `0 0 ${VB.w} ${VB.h}`);
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'stage-svg');
+    svg.setAttribute('viewBox', `${f1(VBX)} ${f1(VBY)} ${f1(vw)} ${f1(vh)}`);
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
     svg.setAttribute('role', 'img');
     svg.setAttribute('aria-label', opts.title || 'رسم توضيحي متحرك');
     host.innerHTML = '';
     host.appendChild(svg);
+    svg.innerHTML = `<defs>
+      <pattern id="isoFloor" width="40" height="23.1" patternUnits="userSpaceOnUse" patternTransform="translate(0 0)">
+        <path d="M0 11.55 20 0l20 11.55L20 23.1z" fill="none" stroke="var(--line-strong)" stroke-width=".7" opacity=".45"/>
+      </pattern>
+      <marker id="isoArrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1,1 L9,5 L1,9 z" fill="var(--ink)"/></marker>
+      <filter id="isoGlow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    </defs>
+    <g class="cam"><rect class="floor" x="${f1(VBX - 400)}" y="${f1(VBY - 300)}" width="${f1(vw + 800)}" height="${f1(vh + 600)}" fill="url(#isoFloor)" opacity=".8"/>
+    <g class="layer-links"></g><g class="layer-ents"></g><g class="layer-packets"></g><g class="layer-over"></g></g>`;
+    const cam = svg.querySelector('.cam');
+    const gLinks = svg.querySelector('.layer-links');
+    const gEnts = svg.querySelector('.layer-ents');
+    const gPk = svg.querySelector('.layer-packets');
+    const gOver = svg.querySelector('.layer-over');
 
-    const defs = document.createElementNS(svgNS, 'defs');
-    defs.innerHTML = `<marker id="isoArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M0,0 L10,5 L0,10 z" fill="#34302b" opacity=".5"/></marker>
-      <filter id="isoGlow" x="-40%" y="-40%" width="180%" height="180%">
-        <feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
-    svg.appendChild(defs);
-
-    const gEdges = document.createElementNS(svgNS, 'g');
-    const gNodes = document.createElementNS(svgNS, 'g');
-    const gPackets = document.createElementNS(svgNS, 'g');
-    svg.appendChild(gEdges);
-    svg.appendChild(gNodes);
-    svg.appendChild(gPackets);
-
-    const edgeEls = [];
-    for (let i = 0; i < n - 1; i++) {
-      const a = pos[i], b = pos[i + 1];
-      const mx = (a.x + b.x) / 2;
-      const my = (a.y + b.y) / 2 - 30;
-      const p = document.createElementNS(svgNS, 'path');
-      p.setAttribute('d', `M${f1(a.x)},${f1(a.y - 8)} Q${f1(mx)},${f1(my)} ${f1(b.x)},${f1(b.y - 8)}`);
-      p.setAttribute('class', 'iso-edge');
-      p.setAttribute('marker-end', 'url(#isoArrow)');
-      gEdges.appendChild(p);
-      edgeEls.push(p);
-    }
-
-    const spacing = n > 1 ? spanX / (n - 1) : spanX;
-    const k = Math.max(0.78, Math.min(n <= 4 ? 1.7 : n <= 6 ? 1.5 : 1.25, (spacing * 1.02) / 138));
-    const nodeEls = pos.map((p, i) => {
+    /* العناصر */
+    const entEls = pos.map((p, i) => {
       const pal = PALETTE[i % PALETTE.length];
-      const g = document.createElementNS(svgNS, 'g');
-      g.setAttribute('class', 'iso-node');
+      const k = 1;
       const h = HEIGHT[p.kind] || 90;
-      g.innerHTML = `<ellipse class="halo" cx="${f1(p.x)}" cy="${f1(p.y - h * 0.45)}" rx="${f1(h * 0.78)}" ry="${f1(h * 0.62)}"
-          fill="${pal.top}" opacity="0" filter="url(#isoGlow)"/>
-        <ellipse cx="${f1(p.x)}" cy="${f1(p.y + 5)}" rx="${p.kind === 'crowd' ? 78 : 46}" ry="${p.kind === 'crowd' ? 14 : 9}"
-          fill="#3c2814" opacity="0.10"/>
-        <g class="prop" transform="translate(${f1(p.x)},${f1(p.y)}) scale(${k}) translate(${f1(-p.x)},${f1(-p.y)})">${drawProp(p.kind, p.x, p.y, pal, 1)}</g>`;
-      const w = approxW(p.name);
-      const ly = p.y + Math.max(26, (BOTTOM[p.kind] || 30) * k + 12);
-      const lbl = document.createElementNS(svgNS, 'g');
-      lbl.setAttribute('class', 'lbl');
-      lbl.innerHTML = `<rect x="${f1(p.x - w / 2)}" y="${f1(ly)}" width="${w}" height="24" rx="12"
-          fill="#fbf7f1" stroke="${INK}" stroke-width="1.4"/>
-        <text x="${f1(p.x)}" y="${f1(ly + 16)}" text-anchor="middle" font-size="12.5" font-weight="700"
-          font-family="'JetBrains Mono','IBM Plex Sans Arabic',sans-serif" fill="${INK}">${esc(p.name)}</text>`;
+      const g = document.createElementNS(NS, 'g');
+      g.setAttribute('class', 'ent is-hidden');
+      g.innerHTML = `<ellipse class="halo" cx="${f1(p.x)}" cy="${f1(p.y - h * 0.45)}" rx="${f1(h * 0.78)}" ry="${f1(h * 0.62)}" fill="${pal.top}" opacity="0" filter="url(#isoGlow)"/>
+        <ellipse cx="${f1(p.x)}" cy="${f1(p.y + 6)}" rx="${p.kind === 'crowd' ? 84 : 56}" ry="${p.kind === 'crowd' ? 17 : 12}" fill="#3c2814" opacity=".12"/>
+        <g class="ent-body">${drawProp(p.kind, p.x, p.y, pal, k)}</g>`;
+      const ly = p.y + Math.max(30, (BOTTOM[p.kind] || 30) + 16);
+      const lbl = document.createElementNS(NS, 'g');
+      lbl.setAttribute('class', 'pill');
+      lbl.innerHTML = `<rect class="pill-bg" rx="13" height="26"/><svg class="pill-ico-wrap" width="15" height="15" style="color:var(--ink)"><use href="#i-${ICON[p.kind] || 'box'}" class="pill-ico"/></svg><text class="pill-txt" font-size="12.5" dominant-baseline="central"></text>`;
+      lbl.querySelector('text').textContent = p.name;
       g.appendChild(lbl);
-      gNodes.appendChild(g);
+      lbl.__at = { x: p.x, y: ly };
+      gEnts.appendChild(g);
       return g;
     });
+    function layPills() {
+      entEls.forEach((g) => {
+        const lbl = g.querySelector('.pill');
+        const t = lbl.querySelector('text');
+        let tw = 40;
+        try { tw = t.getComputedTextLength(); } catch (e) { tw = String(t.textContent).length * 7.4; }
+        if (!tw) tw = String(t.textContent).length * 7.4;
+        const w = tw + 15 + 28;
+        const x0 = lbl.__at.x - w / 2, y0 = lbl.__at.y;
+        const bg = lbl.querySelector('.pill-bg');
+        bg.setAttribute('x', f1(x0)); bg.setAttribute('y', f1(y0)); bg.setAttribute('width', f1(w));
+        const ic = lbl.querySelector('svg');
+        ic.setAttribute('x', f1(x0 + 8)); ic.setAttribute('y', f1(y0 + 5.5));
+        t.setAttribute('x', f1(x0 + 28)); t.setAttribute('y', f1(y0 + 13.5));
+      });
+    }
+    requestAnimationFrame(layPills);
+    setTimeout(layPills, 400);
 
-    let current = -1;
-    let raf = null;
-    let paused = false;
-    let packets = [];
+    /* الأسهم */
+    const edges = {};
+    function anchor(i) { const p = pos[i]; return { x: p.x, y: p.y - (HEIGHT[p.kind] || 90) * 0.38 }; }
+    function getEdge(a, b, dashed) {
+      const key = a + '>' + b;
+      if (edges[key]) return edges[key];
+      const A = anchor(a), B = anchor(b);
+      const dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len, uy = dy / len, cut = 62;
+      const x1 = A.x + ux * cut, y1 = A.y + uy * cut * 0.8, x2 = B.x - ux * (cut + 4), y2 = B.y - uy * (cut + 4) * 0.8;
+      const p = document.createElementNS(NS, 'path');
+      p.setAttribute('d', `M${f1(x1)},${f1(y1)} L${f1(x2)},${f1(y2)}`);
+      p.setAttribute('class', 'link' + (dashed ? ' link--dashed' : '') + ' is-hidden');
+      p.setAttribute('marker-end', 'url(#isoArrow)');
+      p.style.opacity = 0;
+      gLinks.appendChild(p);
+      edges[key] = { el: p, a, b, len: p.getTotalLength() };
+      return edges[key];
+    }
+    for (let i = 0; i < n - 1; i++) getEdge(i, i + 1, false);
 
-    function clearPackets() {
-      packets.forEach((pk) => pk.el.remove());
-      packets = [];
-      if (raf) cancelAnimationFrame(raf);
-      raf = null;
+    /* حالة التشغيل */
+    let current = 0, paused = false, raf = null, lastT = 0, clock = 0, seq = null, timeline = [];
+    let info = { added: [], moved: [], hl: [] };
+    let lastFx = -1;
+    const zoom = { k: 1, x: 0, y: 0 };
+
+    function revealedUpTo(idx) {
+      const set = new Set();
+      if (isStatic) { for (let i = 0; i < n; i++) set.add(i); return set; }
+      for (let f = 0; f <= idx && f < frames.length; f++) (frames[f].hl || []).forEach((i) => { if (i >= 0 && i < n) set.add(i); });
+      return set;
     }
 
-    function loop(mode, edges) {
-      clearPackets();
-      if (!edges.length) return;
-      const t0 = performance.now();
-      const DUR = mode === 'burst' ? 1500 : 2400;
-      edges.forEach((ei) => {
-        const path = edgeEls[ei];
-        if (!path) return;
-        const len = path.getTotalLength();
-        const count = mode === 'burst' ? 2 : 1;
-        for (let j = 0; j < count; j++) {
-          const c = document.createElementNS(svgNS, 'circle');
-          c.setAttribute('r', mode === 'burst' ? '4' : '3.4');
-          c.setAttribute('class', 'iso-packet');
-          c.setAttribute('opacity', '0');
-          gPackets.appendChild(c);
-          packets.push({ el: c, path, len, offset: j / count });
-        }
-      });
+    function clearTransient() {
+      gPk.innerHTML = '';
+      gOver.innerHTML = '';
+    }
+
+    function buildTimeline(hl, failAt) {
+      // قايمة مقاطع: كل مقطع حزمة بتتحرك على سهم
+      const segs = [];
+      const chain = hl.filter((v, k) => k === 0 || v !== hl[k - 1]);
+      for (let k = 0; k < chain.length - 1; k++) {
+        const e = getEdge(chain[k], chain[k + 1], Math.abs(chain[k] - chain[k + 1]) !== 1);
+        segs.push({ e, dir: 1, kind: 'req', to: chain[k + 1] });
+      }
+      if (failAt == null) for (let k = chain.length - 2; k >= 0; k--) segs.push({ e: getEdge(chain[k], chain[k + 1], false), dir: -1, kind: 'res', to: chain[k] });
+      return segs;
+    }
+
+    function startLoop(hl, text) {
+      if (raf) cancelAnimationFrame(raf);
+      clearTransient();
+      const failed = FAIL_RE.test(text || '') && !isStatic && hl.length >= 2;
+      const failAt = failed ? hl[hl.length - 1] : null;
+      timeline = buildTimeline(hl, failAt);
+      if (!timeline.length) { raf = null; return; }
+      const HOP = 760, GAP = 1000;
+      const total = timeline.length * HOP + GAP;
+      const pk = document.createElementNS(NS, 'g');
+      pk.setAttribute('class', 'pkt pkt--req');
+      pk.innerHTML = '<circle r="6.5"/>';
+      gPk.appendChild(pk);
+      clock = 0; lastT = 0;
+      let fired = -1;
+      function fx(i, ok) {
+        const p = pos[i];
+        const cy = p.y - (HEIGHT[p.kind] || 90) * 0.5;
+        const g = document.createElementNS(NS, 'g');
+        g.setAttribute('class', 'fx ' + (ok ? 'fx--ok' : 'fx--fail'));
+        g.innerHTML = ok
+          ? `<circle class="fx-ring" cx="${f1(p.x)}" cy="${f1(cy)}" r="26"/>`
+          : `<circle class="fx-ring" cx="${f1(p.x)}" cy="${f1(cy)}" r="18"/><path class="fx-x" d="M${f1(p.x - 6)},${f1(cy - 6)} L${f1(p.x + 6)},${f1(cy + 6)} M${f1(p.x + 6)},${f1(cy - 6)} L${f1(p.x - 6)},${f1(cy + 6)}"/>`;
+        gOver.appendChild(g);
+        setTimeout(() => g.remove(), 900);
+      }
       function tick(now) {
-        if (paused) { raf = requestAnimationFrame(tick); return; }
-        const el = now - t0;
-        if (el > DUR * 2) { loop(mode, edges); return; }
-        packets.forEach((pk) => {
-          const t = (el / DUR + pk.offset) % 1;
-          const pt = pk.path.getPointAtLength(t * pk.len);
-          pk.el.setAttribute('cx', f1(pt.x));
-          pk.el.setAttribute('cy', f1(pt.y));
-          pk.el.setAttribute('opacity', String(Math.min(1, Math.sin(t * Math.PI) * 1.7)));
-        });
+        if (!lastT) lastT = now;
+        const dt = Math.min(64, now - lastT); lastT = now;
+        if (!paused) clock += dt;
+        const c = clock % total;
+        if (c < timeline.length * HOP) {
+          const si = Math.floor(c / HOP);
+          const seg = timeline[si];
+          const t = ease((c - si * HOP) / HOP);
+          const L = seg.e.len;
+          const pt = seg.e.el.getPointAtLength(seg.dir > 0 ? t * L : (1 - t) * L);
+          pk.setAttribute('transform', `translate(${f1(pt.x)} ${f1(pt.y)})`);
+          pk.setAttribute('class', 'pkt ' + (seg.kind === 'res' ? 'pkt--back' : failed && si === timeline.length - 1 ? 'pkt--fail' : 'pkt--req'));
+          pk.style.opacity = 1;
+          const arrivedIdx = si + (t > 0.97 ? 1 : 0);
+          if (arrivedIdx !== fired && t > 0.97) {
+            fired = arrivedIdx;
+            fx(seg.to, true);
+          }
+        } else {
+          pk.style.opacity = 0;
+          if (fired !== -2) { fired = -2; if (failAt != null) fx(failAt, false); }
+        }
+        if (c < 30) fired = -1;
         raf = requestAnimationFrame(tick);
       }
       raf = requestAnimationFrame(tick);
     }
 
-    function activeEdgeIdx() {
-      return edgeEls.map((e, i) => (e.classList.contains('on') ? i : -1)).filter((i) => i >= 0);
+    function applyZoom() {
+      cam.setAttribute('transform', `translate(${f1(zoom.x)} ${f1(zoom.y)}) scale(${f1(zoom.k * 1000) / 1000})`);
+      if (opts.onZoom) opts.onZoom(zoom.k !== 1 || zoom.x !== 0 || zoom.y !== 0);
+      host.classList.toggle('is-zoomed', zoom.k !== 1 || zoom.x !== 0 || zoom.y !== 0);
+    }
+    function fit() { zoom.k = 1; zoom.x = 0; zoom.y = 0; applyZoom(); }
+    function zoomBy(f, cx, cy) {
+      const k2 = Math.max(0.6, Math.min(3, zoom.k * f));
+      const r = k2 / zoom.k;
+      const pt = { x: cx == null ? VBX + vw / 2 : cx, y: cy == null ? VBY + vh / 2 : cy };
+      zoom.x = pt.x - (pt.x - zoom.x) * r; zoom.y = pt.y - (pt.y - zoom.y) * r; zoom.k = k2;
+      applyZoom();
+    }
+    function svgPoint(ev) {
+      const r = svg.getBoundingClientRect();
+      const s = Math.min(r.width / vw, r.height / vh);
+      const ox = r.left + (r.width - vw * s) / 2, oy = r.top + (r.height - vh * s) / 2;
+      return { x: VBX + (ev.clientX - ox) / s, y: VBY + (ev.clientY - oy) / s, s };
+    }
+    const onWheel = (ev) => {
+      if (document.documentElement.getAttribute('data-layout') === 'stack') return;
+      ev.preventDefault();
+      const p = svgPoint(ev);
+      zoomBy(ev.deltaY < 0 ? 1.12 : 1 / 1.12, p.x, p.y);
+    };
+    let drag = null;
+    const onDown = (ev) => {
+      if (!host.classList.contains('is-zoomed')) return;
+      const p = svgPoint(ev);
+      drag = { sx: ev.clientX, sy: ev.clientY, x: zoom.x, y: zoom.y, s: p.s };
+      host.classList.add('is-dragging');
+      try { host.setPointerCapture(ev.pointerId); } catch (e) {}
+    };
+    const onMove = (ev) => {
+      if (!drag) return;
+      zoom.x = drag.x + (ev.clientX - drag.sx) / drag.s; zoom.y = drag.y + (ev.clientY - drag.sy) / drag.s;
+      applyZoom();
+    };
+    const onUp = () => { drag = null; host.classList.remove('is-dragging'); };
+    if (!isStatic) {
+      host.addEventListener('wheel', onWheel, { passive: false });
+      host.addEventListener('pointerdown', onDown);
+      host.addEventListener('pointermove', onMove);
+      host.addEventListener('pointerup', onUp);
+      host.addEventListener('pointercancel', onUp);
+      host.addEventListener('dblclick', fit);
     }
 
     function setFrame(idx, animate) {
       const f = frames[idx];
-      if (!f) return;
+      if (!f) return info;
+      const prev = new Set(); for (let k = 0; k < idx; k++) (frames[k].hl || []).forEach((i) => prev.add(i));
       current = idx;
       const hl = (f.hl || []).filter((i) => i >= 0 && i < n);
-      nodeEls.forEach((el, i) => {
-        const on = hl.indexOf(i) >= 0;
-        el.classList.toggle('on', on && !isStatic);
-        el.classList.toggle('dim', !isStatic && hl.length > 0 && !on);
-        el.querySelector('.prop').style.transitionDelay = (animate === false ? 0 : Math.min(i * 35, 200)) + 'ms';
+      const shown = revealedUpTo(idx);
+      const added = hl.filter((i) => !prev.has(i) && !isStatic);
+      entEls.forEach((el, i) => {
+        const vis = shown.has(i);
+        const on = !isStatic && hl.indexOf(i) >= 0;
+        el.classList.toggle('is-hidden', !vis);
+        el.classList.toggle('is-on', on);
+        el.classList.toggle('is-dim', !isStatic && vis && hl.length > 0 && !on);
+        const halo = el.querySelector('.halo'); if (halo) halo.setAttribute('opacity', on ? '.55' : '0');
+        const body = el.querySelector('.ent-body'); if (body) body.style.transitionDelay = (animate === false ? 0 : Math.min(i * 35, 200)) + 'ms';
       });
-      edgeEls.forEach((e) => e.classList.remove('on'));
-      if (isStatic) { clearPackets(); return; }
-      const activeEdges = [];
-      for (let k = 0; k < hl.length - 1; k++) {
-        if (Math.abs(hl[k] - hl[k + 1]) === 1) activeEdges.push(Math.min(hl[k], hl[k + 1]));
+      Object.keys(edges).forEach((k) => {
+        const e = edges[k];
+        const vis = shown.has(e.a) && shown.has(e.b) && (e.b === e.a + 1 || hl.indexOf(e.a) >= 0 && hl.indexOf(e.b) >= 0);
+        e.el.style.opacity = vis ? (isStatic ? 0.9 : 1) : 0;
+        const act = !isStatic && hl.indexOf(e.a) >= 0 && hl.indexOf(e.b) >= 0 && Math.abs(hl.indexOf(e.a) - hl.indexOf(e.b)) === 1;
+        e.el.classList.toggle('link--off', vis && !isStatic && !act);
+      });
+      // مكان الوصلة المستعملة: شغّالة بس
+      if (animate !== false && !isStatic) {
+        hl.forEach((i) => {
+          const p = pos[i];
+          const s = document.createElementNS(NS, 'ellipse');
+          s.setAttribute('class', 'spot'); s.setAttribute('cx', f1(p.x)); s.setAttribute('cy', f1(p.y + 6)); s.setAttribute('rx', 64); s.setAttribute('ry', 22);
+          gOver.appendChild(s); setTimeout(() => s.remove(), 1600);
+        });
       }
-      activeEdges.forEach((ei) => edgeEls[ei] && edgeEls[ei].classList.add('on'));
-      loop(activeEdges.length ? 'burst' : 'idle', activeEdges.length ? activeEdges : activeEdgeIdx());
+      const moved = [];
+      for (let k = 0; k < hl.length - 1; k++) moved.push([hl[k], hl[k + 1]]);
+      info = { added, moved, hl, label: f.label || '' };
+      const chain = hl.length >= 2 ? hl : (isStatic ? nodes.map((_, i) => i) : []);
+      if (chain.length >= 2) startLoop(chain, f.text || ''); else { if (raf) cancelAnimationFrame(raf); raf = null; clearTransient(); }
+      // تسمية السهم
+      if (f.label && hl.length >= 2) {
+        const a = anchor(hl[0]), b = anchor(hl[1]);
+        const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2 - 22;
+        const g = document.createElementNS(NS, 'g');
+        g.setAttribute('class', 'link-label');
+        g.innerHTML = `<rect class="pill-bg" rx="12" height="24"/><text class="pill-txt" font-size="12" dominant-baseline="central" text-anchor="middle"></text>`;
+        const t = g.querySelector('text'); t.textContent = f.label; gOver.appendChild(g);
+        let tw = 40; try { tw = t.getComputedTextLength(); } catch (e) {}
+        const w = tw + 22, bg = g.querySelector('rect');
+        bg.setAttribute('x', f1(mx - w / 2)); bg.setAttribute('y', f1(my - 12)); bg.setAttribute('width', f1(w));
+        t.setAttribute('x', f1(mx)); t.setAttribute('y', f1(my + 1));
+      }
+      return info;
     }
 
-    function replay() { paused = false; setFrame(current, true); }
+    function replay() { paused = false; fit(); setFrame(current, true); }
     function pause() { paused = true; }
-    function play() { paused = false; if (!raf) loop('idle', activeEdgeIdx()); }
-    function destroy() { clearPackets(); svg.remove(); }
+    function play() { paused = false; }
+    function destroy() {
+      if (raf) cancelAnimationFrame(raf);
+      host.removeEventListener('wheel', onWheel); host.removeEventListener('pointerdown', onDown);
+      host.removeEventListener('pointermove', onMove); host.removeEventListener('pointerup', onUp);
+      host.removeEventListener('dblclick', fit);
+      host.classList.remove('is-zoomed', 'is-dragging');
+      svg.remove();
+    }
 
-    return { setFrame, replay, pause, play, destroy, nodeKinds: pos.map((p) => p.kind), positions: pos };
+    return { setFrame, replay, pause, play, fit, zoomBy, destroy, isPaused: () => paused, info: () => info, nodeKinds: pos.map((p) => p.kind), positions: pos };
   }
 
   window.IsoScene = Scene;

@@ -24,7 +24,9 @@ class PlatformTests(TestCase):
         self.assertEqual(Lesson.objects.get(slug="caching").title, "عدّلته من الداشبورد")
 
     def test_pages(self):
-        self.assertContains(self.client.get("/"), "تصميم الأنظمة")
+        home = self.client.get("/")
+        self.assertContains(home, "تصميم الأنظمة")
+        self.assertContains(home, 'id="lesson-data"')  # الرئيسية بتعرض أول درس
         self.assertEqual(self.client.get("/s/lang/").status_code, 200)
         self.assertEqual(self.client.get("/s/sd/", follow=True).status_code, 200)
         r = self.client.get("/s/lang/en/greetings/")
@@ -33,20 +35,56 @@ class PlatformTests(TestCase):
 
     def test_frontend_shell(self):
         home = self.client.get("/")
-        self.assertContains(home, 'class="tree"')
-        self.assertContains(home, "search-modal")
+        self.assertContains(home, 'class="sidebar"')
+        self.assertContains(home, 'id="sx"')  # بحث Ctrl+K
+        self.assertContains(home, "progress.js")
         les = Lesson.objects.get(slug="load-balancer")
         r = self.client.get(les.get_absolute_url())
         self.assertContains(r, 'id="stage-canvas"')
-        self.assertContains(r, 'id="stage-bg"')
-        self.assertContains(r, 'class="guide-col"')
+        self.assertContains(r, 'id="stage-metrics"')
+        self.assertContains(r, 'id="rail-track"')
+        self.assertContains(r, 'id="guide"')
+        self.assertContains(r, 'id="goals"')
         self.assertContains(r, "iso.js")
+        self.assertContains(r, "player.js")
 
     def test_search_api(self):
         r = self.client.get("/api/search/", {"q": "Balancer"})
         self.assertEqual(r.status_code, 200)
         self.assertTrue(r.json()["results"])
         self.assertEqual(self.client.get("/api/search/", {"q": "x"}).json()["results"], [])
+
+    def test_search_index_api(self):
+        d = self.client.get("/api/search-index/").json()
+        self.assertTrue(d["lessons"])
+        les = Lesson.objects.get(slug="load-balancer")
+        row = [l for l in d["lessons"] if l["url"] == les.get_absolute_url()][0]
+        self.assertEqual(row["key"], "sd/sd/load-balancer")
+        self.assertTrue(row["concepts"])
+        self.assertIn("n", row["concepts"][0])
+
+    def test_step_guide_fields_in_payload(self):
+        from .models import DiagramFrame
+        les = Lesson.objects.get(slug="load-balancer")
+        st = les.steps.filter(type="note").first()
+        st.chapter = "problem"
+        st.callout = "فكرة مهمة"
+        st.callout_kind = "insight"
+        st.changes = "+ سيرفر جديد\n~ توزيع الحمل"
+        st.metrics = "الطلبات = 1200/ث\nالحالة = ممتاز"
+        st.save()
+        diag_step = les.steps.filter(type="diagram").first()
+        fr = diag_step.frames.first()
+        fr.label = "HTTP"
+        fr.save()
+        d = self.client.get(f"/api/lessons/{les.id}/").json()
+        note = [s for s in d["steps"] if s["type"] == "note" and s.get("chapter") == "problem"][0]
+        self.assertEqual(note["callout"], {"kind": "insight", "text": "فكرة مهمة"})
+        self.assertEqual(note["changes"][0], ["+", "سيرفر جديد"])
+        self.assertEqual(note["changes"][1], ["~", "توزيع الحمل"])
+        self.assertEqual(note["metrics"], [["الطلبات", "1200/ث"], ["الحالة", "ممتاز"]])
+        diag = [s for s in d["steps"] if s["type"] == "diagram"][0]
+        self.assertIn("HTTP", [f["label"] for f in diag["frames"]])
 
     def test_api(self):
         r = self.client.get("/api/sections/")

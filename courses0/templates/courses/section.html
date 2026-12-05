@@ -1,0 +1,39 @@
+{% extends "courses/base.html" %}
+{% block title %}{{ section.name }}{% endblock %}
+{% block shell %}
+<div class="shell shell--wide">
+  {% include "courses/_tree.html" %}
+  <main class="sheet">
+    <div class="page-head">
+      <div class="crumbs"><a href="{% url 'home' %}">الرئيسية</a><span class="sep">/</span><span>{{ section.name }}</span></div>
+      <div class="head-row">
+        <div class="grow">
+          <h1 class="page-title">{{ section.icon }} {{ section.name }}</h1>
+          <p class="page-dek">{{ section.description }}</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid" style="padding-bottom:18px">
+      {% for it in items %}{% with c=it.obj %}
+        {% if c.coming_soon %}
+        <div class="card cardlink" style="opacity:.6">
+          <span class="ico" style="--c:{{ c.color }}">{{ c.badge|default:"•" }}</span>
+          <b>{{ c.name }}{% if c.native_name %} <small dir="ltr">· {{ c.native_name }}</small>{% endif %}</b>
+          <span class="d">{{ c.description }}</span>
+          <div class="meta-row"><span class="badge-soon">قريباً</span></div>
+        </div>
+        {% else %}
+        <a class="card cardlink" href="{{ c.get_absolute_url }}" data-keys="{{ it.keys }}">
+          <span class="ico" style="--c:{{ c.color }}">{{ c.badge|default:"•" }}</span>
+          <b>{{ c.name }}{% if c.native_name %} <small dir="ltr">· {{ c.native_name }}</small>{% endif %}</b>
+          <span class="d">{{ c.description }}</span>
+          <div class="meta-row"><span>{{ it.count }} درس · <b class="done-n">0</b> مكتمل</span><span class="pct">0%</span></div>
+          <div class="bar"><i></i></div>
+        </a>
+        {% endif %}
+      {% endwith %}{% endfor %}
+    </div>
+  </main>
+</div>
+{% endblock %}

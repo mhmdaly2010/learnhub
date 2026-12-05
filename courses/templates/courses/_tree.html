@@ -1,36 +1,64 @@
-<aside class="tree" aria-label="محتوى الكورس">
-  <div class="tree-head">
-    <span class="t">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h6l2 2h10v10H3z"/></svg>
-      المحتوى
-    </span>
-    <span class="n">{{ tree.total }} درس</span>
+<aside class="sidebar" aria-label="محتوى الكورسات" id="sidebar">
+  <nav class="drawer-nav" aria-label="التنقّل">
+    <a class="nav__item is-active" href="{% url 'home' %}"><svg class="i" width="16" height="16"><use href="#i-book"/></svg>التعلّم</a>
+    <button class="nav__item" type="button" data-soon="التمارين"><svg class="i" width="16" height="16"><use href="#i-gear"/></svg>التمارين</button>
+    <button class="nav__item" type="button" data-soon="معمل التصميم"><svg class="i" width="16" height="16"><use href="#i-window"/></svg>معمل التصميم</button>
+    <button class="nav__item" type="button" data-soon="الملخصات"><svg class="i" width="16" height="16"><use href="#i-grid"/></svg>الملخصات</button>
+  </nav>
+
+  <div class="tree-root">
+    <svg class="i" width="19" height="19" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"><use href="#i-folder"/></svg>
+    <span>المحتوى</span>
+    <span class="tree-root__meta">{{ tree.total }} درس</span>
+    <button class="drawer-close" type="button" data-drawer-close aria-label="اقفل"><svg class="i" width="14" height="14"><use href="#i-x"/></svg></button>
   </div>
 
-  <div class="tree-list">
+  <div class="course" id="course-tree">
     {% for s in tree.sections %}
-    <div class="sec {% if s.open %}open{% endif %}" data-keys="{% for l in s.lessons %}{{ l.key }}{% if not forloop.last %},{% endif %}{% endfor %}">
-      <button class="sec-btn" type="button" aria-expanded="{{ s.open|yesno:'true,false' }}">
-        <svg class="caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 4.5 6 8.5 10 4.5"/></svg>
-        <span class="sq" style="--c:{{ s.color }}">{{ forloop.counter }}</span>
-        <span class="nm">{{ s.obj.name }}</span>
-        <span class="ct"><b class="done-n">0</b>/{{ s.count }}</span>
+    <div class="mod {% if s.open %}is-open{% endif %}" data-keys="{% for l in s.lessons %}{{ l.key }}{% if not forloop.last %},{% endif %}{% endfor %}">
+      <button class="mod__head" type="button" aria-expanded="{{ s.open|yesno:'true,false' }}">
+        <svg class="i mod__chev" width="14" height="14"><use href="#i-chev-right"/></svg>
+        <svg class="folder folder--{{ s.folder }}" width="22" height="22" viewBox="0 0 24 24"><use href="#i-folder"/></svg>
+        <span class="mod__title">{{ forloop.counter|stringformat:"02d" }}. {{ s.obj.name }}</span>
+        <span class="mod__count"><b class="done-n">0</b>/{{ s.count }}</span>
       </button>
-      <div class="sec-body">
-        {% for l in s.lessons %}
-        <a class="les-link {% if l.key == tree.active_key %}on{% endif %}" href="{{ l.url }}" data-key="{{ l.key }}">
-          <span class="dot"></span><span>{{ l.title }}</span>
-        </a>
-        {% endfor %}
-      </div>
+      <div class="mod__body"><div class="mod__clip">
+        <ul class="mod__lessons">
+          {% for l in s.lessons %}
+          <li class="lesson {% if l.key == tree.active_key %}is-current{% endif %}" data-key="{{ l.key }}">
+            <a href="{{ l.url }}" title="{{ l.title }}">
+              <span class="lesson__markbox"><svg class="i lesson__mark" width="16" height="16"><use href="#i-file"/></svg></span>
+              <span class="lesson__title">{{ l.title }}</span>
+            </a>
+          </li>
+          {% endfor %}
+        </ul>
+      </div></div>
     </div>
     {% empty %}
-    <p style="color:var(--muted);font-size:12px;padding:6px">مفيش محتوى لسه.</p>
+    <p class="muted-copy" style="padding:6px">مفيش محتوى لسه.</p>
     {% endfor %}
   </div>
 
-  <div class="tree-progress" role="button" tabindex="0" data-progress-card>
-    <span>تقدّمك</span>
-    <b dir="ltr"><span id="done-total-2">0</span> / {{ tree.total }}</b>
+  <section class="progress" id="progress">
+    <button class="progress__head" type="button" aria-expanded="false">
+      <span class="eyebrow">تقدّمك</span>
+      <span class="progress__pct" dir="ltr"><span id="done-total">0</span> / {{ tree.total }}</span>
+      <svg class="i progress__chev" width="14" height="14"><use href="#i-chev-right"/></svg>
+    </button>
+    <div class="progress__body"><div class="progress__clip">
+      <div class="bar"><span id="progress-bar" style="width:0"></span></div>
+      <ul class="progress__list">
+        {% for s in tree.sections %}
+        <li data-keys="{% for l in s.lessons %}{{ l.key }}{% if not forloop.last %},{% endif %}{% endfor %}"><span class="check"><svg class="i" width="11" height="11"><use href="#i-check"/></svg></span><span>{{ s.obj.name }}</span><span class="progress__count" dir="ltr"><b class="done-n">0</b> / {{ s.count }}</span></li>
+        {% endfor %}
+      </ul>
+    </div></div>
+  </section>
+
+  <div class="drawer-foot">
+    <button class="lang__btn" type="button" data-soon="لغات الواجهة"><svg class="i" width="15" height="15"><use href="#i-globe"/></svg>العربية</button>
+    <a class="credit" href="/admin/"><span class="credit__x"><svg class="i" width="15" height="15"><use href="#i-gear"/></svg></span><span class="credit__text"><small>إدارة المحتوى</small><b><span>لوحة التحكم</span></b></span></a>
   </div>
 </aside>
+<div class="drawer-backdrop" data-drawer-close></div>

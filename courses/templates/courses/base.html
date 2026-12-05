@@ -1,75 +1,94 @@
 {% load static %}<!doctype html>
-<html lang="ar" dir="rtl" data-theme="light">
+<html lang="ar" dir="rtl" data-theme="light" data-layout="desktop">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4ebe0">
-<title>{% block title %}منصة التعلّم التفاعلي{% endblock %}</title>
-<meta name="description" content="{% block description %}دروس تفاعلية بالعربي: كل فكرة رسم تمشي فيه خطوة بخطوة.{% endblock %}">
+<title>{% block title %}تعلّم تفاعلي{% endblock %}</title>
+<meta name="description" content="{% block description %}دروس تفاعلية بالعربي: كل فكرة رسم متحرك تمشي فيه خطوة بخطوة.{% endblock %}">
+<script>
+(function(){try{var t=new URLSearchParams(location.search).get('theme')||localStorage.getItem('ls-theme')||'light';
+document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light');
+var w=innerWidth;document.documentElement.setAttribute('data-layout',w>=1180?'desktop':w>=800?'tablet':'stack');}catch(e){}})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{% static 'courses/app.css' %}">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='3' width='26' height='26' rx='7' fill='%23f4ebe0' stroke='%231d1b18' stroke-width='2'/%3E%3Cpath d='M16 9v14M9 16h14' stroke='%231d1b18' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 10.6V15.4M8.2 19.4V15.4H23.8V18.6' fill='none' stroke='%231d1b18' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'/%3E%3Crect x='9' y='2.4' width='14' height='8.6' rx='2.6' fill='%23cfe3b2' stroke='%231d1b18' stroke-width='2'/%3E%3Crect x='2' y='19.4' width='12.4' height='9' rx='2.6' fill='%23a9c5e8' stroke='%231d1b18' stroke-width='2'/%3E%3Crect x='17.6' y='19.4' width='12.4' height='9' rx='2.6' fill='%23cbbae6' stroke='%231d1b18' stroke-width='2'/%3E%3C/svg%3E">
 </head>
 <body>
+{% include "courses/_icons.html" %}
+<div class="window">
 <header class="topbar">
+  <button class="menu-btn" type="button" data-drawer-open aria-label="القايمة"><svg class="i" width="18" height="18"><use href="#i-menu"/></svg></button>
   <a class="brand" href="{% url 'home' %}" aria-label="الصفحة الرئيسية">
-    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M12 3.2 21 8l-9 4.8L3 8z" fill="#b2d491" stroke="#1d1b18" stroke-width="1.6" stroke-linejoin="round"/>
-      <path d="M3 8v4.4l9 4.8 9-4.8V8" fill="none" stroke="#1d1b18" stroke-width="1.6" stroke-linejoin="round"/>
-      <path d="M3 12.4V17l9 4.8 9-4.8v-4.6" fill="none" stroke="#1d1b18" stroke-width="1.6" stroke-linejoin="round"/>
+    <svg class="logo" width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M16 10.6V15.4M8.2 19.4V15.4H23.8V18.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      <rect x="9" y="2.4" width="14" height="8.6" rx="2.6" fill="#cfe3b2" stroke="currentColor" stroke-width="2"/>
+      <rect x="2" y="19.4" width="12.4" height="9" rx="2.6" fill="#a9c5e8" stroke="currentColor" stroke-width="2"/>
+      <rect x="17.6" y="19.4" width="12.4" height="9" rx="2.6" fill="#cbbae6" stroke="currentColor" stroke-width="2"/>
     </svg>
-    <span class="b1">تعلّم</span><span class="b2">تفاعلي</span>
+    <span class="brand__name">تعلّم <span>تفاعلي</span></span>
   </a>
 
   <nav class="nav" aria-label="التنقّل">
-    <a href="{% url 'home' %}" class="{% if nav == 'learn' %}on{% endif %}">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M8 7h8M8 11h6"/></svg>
-      التعلّم
-    </a>
-    <a href="/admin/" class="{% if nav == 'admin' %}on{% endif %}">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>
-      لوحة التحكم
-    </a>
-    <a href="/api/" class="{% if nav == 'api' %}on{% endif %}">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13 5l-2 14"/></svg>
-      API
-    </a>
+    <a class="nav__item is-active" href="{% url 'home' %}"><svg class="i" width="16" height="16"><use href="#i-book"/></svg>التعلّم</a>
+    <button class="nav__item" type="button" data-soon="التمارين"><svg class="i" width="16" height="16"><use href="#i-gear"/></svg>التمارين</button>
+    <button class="nav__item" type="button" data-soon="معمل التصميم"><svg class="i" width="16" height="16"><use href="#i-window"/></svg>معمل التصميم</button>
+    <button class="nav__item" type="button" data-soon="الملخصات"><svg class="i" width="16" height="16"><use href="#i-grid"/></svg>الملخصات</button>
   </nav>
 
-  <button class="searchbtn" type="button" data-search-open>
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-    <span>ابحث عن درس أو فكرة…</span>
-    <kbd>Ctrl K</kbd>
+  <button class="search" type="button" data-search-open aria-label="بحث">
+    <svg class="i" width="15" height="15"><use href="#i-search"/></svg>
+    <span class="search__hint">ابحث عن درس أو فكرة…</span>
+    <kbd dir="ltr">Ctrl K</kbd>
   </button>
 
-  <div class="top-actions">
-    <span class="chip-count" title="الدروس اللي خلّصتها"><span dir="ltr">✓ <b id="done-total">0</b> / {{ tree.total|default:0 }}</span></span>
-    <button class="iconbtn" type="button" data-theme-toggle aria-label="تبديل الوضع الليلي">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+  <div class="lang">
+    <button class="lang__btn" id="lang-btn" type="button" aria-haspopup="true" aria-expanded="false">
+      <svg class="i" width="15" height="15"><use href="#i-globe"/></svg><span class="lang__code">AR</span>
+      <svg class="i lang__chev" width="12" height="12"><use href="#i-chev-down"/></svg>
     </button>
-    <div class="byline">
-      <span class="av">ت</span>
-      <span>الواجهة الجديدة<b>نسخة ٢</b></span>
+    <div class="lang__menu" id="lang-menu" role="menu" aria-hidden="true">
+      <div class="lang__head">لغة الواجهة</div>
+      <div class="lang__grid">
+        <button class="lang__item is-on" type="button" role="menuitem"><span class="lang__tile">AR</span><span class="lang__names"><b>العربية</b><span>Arabic</span></span></button>
+        {% for code, nm, en in langs %}<button class="lang__item" type="button" role="menuitem" data-soon="واجهة {{ nm }}"><span class="lang__tile">{{ code }}</span><span class="lang__names"><b>{{ nm }}</b><span>{{ en }}</span></span></button>{% endfor %}
+      </div>
     </div>
   </div>
+
+  <button class="theme-btn" type="button" data-theme-toggle aria-label="تبديل الوضع الليلي">
+    <svg class="i i-moon" width="17" height="17"><use href="#i-moon"/></svg><svg class="i i-sun" width="17" height="17"><use href="#i-sun"/></svg>
+  </button>
+
+  <a class="credit" href="/admin/" title="لوحة التحكم">
+    <span class="credit__x"><svg class="i" width="15" height="15"><use href="#i-gear"/></svg></span>
+    <span class="credit__text"><small>إدارة المحتوى</small><b><span>لوحة التحكم</span></b></span>
+  </a>
 </header>
 
-<div class="window">
 {% block shell %}{% endblock %}
 </div>
 
-<div class="modal" id="search-modal" role="dialog" aria-modal="true" aria-label="بحث">
-  <div class="modal-box">
-    <div class="modal-in">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input type="search" id="search-input" placeholder="اكتب اسم درس أو كلمة…" autocomplete="off">
-      <button class="iconbtn" type="button" data-search-close aria-label="إغلاق">✕</button>
+<div class="sx" id="sx" hidden>
+  <div class="sx__backdrop" data-search-close></div>
+  <div class="sx__dialog" role="dialog" aria-modal="true" aria-label="بحث">
+    <div class="sx__bar">
+      <svg class="i sx__glass" width="18" height="18"><use href="#i-search"/></svg>
+      <input class="sx__input" id="sx-input" type="search" placeholder="ابحث عن دروس وأفكار…" autocomplete="off" spellcheck="false">
+      <button class="sx__clear" type="button" id="sx-clear" hidden>مسح</button>
+      <button class="sx__esc" type="button" data-search-close dir="ltr">Esc</button>
     </div>
-    <div class="results" id="search-results"><div class="empty">اكتب حرفين على الأقل.</div></div>
+    <div class="sx__list" id="sx-list" role="listbox"></div>
+    <div class="sx__foot">
+      <span><kbd dir="ltr">↑</kbd><kbd dir="ltr">↓</kbd>تنقّل</span><span><kbd dir="ltr">↵</kbd>افتح</span><span><kbd dir="ltr">Esc</kbd>اقفل</span>
+      <span class="sx__count" id="sx-count"></span>
+    </div>
   </div>
 </div>
+<div class="toast" id="toast" role="status" aria-live="polite"><span class="toast__icon"><svg class="i" width="16" height="16"><use href="#i-sparkle"/></svg></span><span class="toast__text" id="toast-text"></span></div>
 
 <script src="{% static 'courses/progress.js' %}"></script>
 {% block scripts %}{% endblock %}

@@ -187,13 +187,28 @@ def _make_step(lesson, order, st):
         step.build_prompt, step.build_answer, step.build_extra = st["prompt"], st["answer"], " ".join(st.get("extra", []))
     elif t == "diagram":
         step.title, step.diagram_nodes = st.get("title", ""), "\n".join(st["nodes"])
+    step.chapter = st.get("chapter") if st.get("chapter") in ("problem", "idea", "technique", "solution", "review", "warn") else ""
+    co = st.get("callout")
+    if isinstance(co, str):
+        co = {"kind": "insight", "text": co}
+    if isinstance(co, dict) and co.get("text"):
+        step.callout = str(co["text"])
+        step.callout_kind = co.get("kind") if co.get("kind") in ("insight", "tip", "warn", "next") else "insight"
+    ch = st.get("changes")
+    if isinstance(ch, list):
+        step.changes = "\n".join((c if isinstance(c, str) else f"{c[0]} {c[1]}") for c in ch if c)
+    ms = st.get("metrics")
+    if isinstance(ms, dict):
+        ms = list(ms.items())
+    if isinstance(ms, list):
+        step.metrics = "\n".join(f"{m[0]} = {m[1]}" for m in ms if isinstance(m, (list, tuple)) and len(m) == 2)
     step.save()
     if t == "dialog":
         for i, ln in enumerate(st["lines"]):
             DialogLine.objects.create(step=step, order=i, speaker=ln[0], text=ln[1], translation=ln[2] if len(ln) > 2 else "")
     if t == "diagram":
         for i, f in enumerate(st["frames"]):
-            DiagramFrame.objects.create(step=step, order=i, highlight=",".join(str(x + 1) for x in f["hl"]), text=f["text"])
+            DiagramFrame.objects.create(step=step, order=i, highlight=",".join(str(x + 1) for x in f["hl"]), text=f["text"], label=str(f.get("label") or "")[:60])
 
 
 def load_text(text):

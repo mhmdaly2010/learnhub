@@ -1,35 +1,33 @@
 /* ============================================================
-   progress.js — الواجهة العامة: التقدّم، الوضع الليلي، شجرة المحتوى،
-   والبحث السريع (Ctrl+K).
+   progress.js — الواجهة العامة: التقدّم، الوضع الليلي (بانتقال دائري)،
+   شجرة المحتوى، القائمة الجانبية على الموبايل، قايمة اللغة،
+   رسائل "قريباً"، والبحث السريع (Ctrl+K) بنتايج مجمّعة.
    ============================================================ */
 (function () {
   'use strict';
 
   const KEY = 'ls-progress-v1';
   const THEME_KEY = 'ls-theme';
+  const root = document.documentElement;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const readStore = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } };
 
-  function readStore() {
-    try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; }
-  }
-
+  /* ---------- التقدّم ---------- */
   function paintProgress() {
     const store = readStore();
-    const doneKeys = Object.keys(store).filter((k) => store[k]);
-    const total = doneKeys.length;
-
-    ['done-total', 'done-total-2', 'done-total-3'].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.textContent = String(total);
-    });
-
+    const total = document.querySelectorAll('.lesson[data-key]').length;
+    const doneAll = Object.keys(store).filter((k) => store[k] && document.querySelector('.lesson[data-key="' + k + '"]')).length;
+    const dt = $('done-total'); if (dt) dt.textContent = String(doneAll);
+    const bar = $('progress-bar'); if (bar) bar.style.width = (total ? Math.round((doneAll / total) * 100) : 0) + '%';
     document.querySelectorAll('[data-key]').forEach((el) => {
-      if (store[el.getAttribute('data-key')]) {
-        el.classList.add('done');
-        const n = el.querySelector('.num');
-        if (n) n.textContent = '✓';
-      }
+      const on = !!store[el.getAttribute('data-key')];
+      el.classList.toggle('is-done', on);
+      el.classList.toggle('done', on);
+      const mk = el.querySelector('.lesson__mark use');
+      if (mk) mk.setAttribute('href', on ? '#i-check' : '#i-file');
+      const n = el.querySelector('.num'); if (n && on) n.textContent = '✓';
     });
-
     document.querySelectorAll('[data-keys]').forEach((el) => {
       const keys = (el.getAttribute('data-keys') || '').split(',').map((s) => s.trim()).filter(Boolean);
       const done = keys.filter((k) => store[k]).length;
@@ -37,112 +35,213 @@
       el.querySelectorAll('.done-n').forEach((n) => { n.textContent = String(done); });
       el.querySelectorAll('.pct').forEach((n) => { n.textContent = pct + '%'; });
       el.querySelectorAll('.bar > i').forEach((n) => { n.style.width = pct + '%'; });
+      if (el.tagName === 'LI') {
+        el.classList.toggle('is-on', keys.length > 0 && done === keys.length);
+        el.classList.toggle('is-part', done > 0 && done < keys.length);
+      }
     });
   }
-
-  /* ---------- الوضع الليلي ---------- */
-  function applyTheme(t) {
-    document.documentElement.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light');
-    const m = document.querySelector('meta[name="theme-color"]');
-    if (m) m.setAttribute('content', t === 'dark' ? '#1e1a16' : '#f4ebe0');
-  }
-  let theme = 'light';
-  try { theme = localStorage.getItem(THEME_KEY) || 'light'; } catch (e) {}
-  const qTheme = new URLSearchParams(location.search).get('theme');
-  if (qTheme === 'dark' || qTheme === 'light') theme = qTheme;
-  if (theme === 'dark') applyTheme('dark');
-
-  document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-theme-toggle]');
-    if (!t) return;
-    theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-    applyTheme(theme);
-    try { localStorage.setItem(THEME_KEY, theme); } catch (err) {}
-  });
-
-  /* ---------- شجرة المحتوى ---------- */
-  const treeEl = document.querySelector('.tree');
-  if (treeEl && window.matchMedia('(max-width: 820px)').matches) treeEl.classList.add('collapsed');
-  document.addEventListener('click', (e) => {
-    const h = e.target.closest('.tree-head');
-    if (h && window.matchMedia('(max-width: 820px)').matches) treeEl && treeEl.classList.toggle('collapsed');
-  });
-
-  document.addEventListener('click', (e) => {
-    const b = e.target.closest('.sec-btn');
-    if (!b) return;
-    const sec = b.closest('.sec');
-    if (!sec) return;
-    sec.classList.toggle('open');
-    b.setAttribute('aria-expanded', sec.classList.contains('open') ? 'true' : 'false');
-  });
-
-  /* ---------- البحث ---------- */
-  const modal = document.getElementById('search-modal');
-  const input = document.getElementById('search-input');
-  const results = document.getElementById('search-results');
-  let sel = -1;
-  let timer = null;
-
-  function openSearch() {
-    if (!modal) return;
-    modal.classList.add('open');
-    setTimeout(() => input && input.focus(), 20);
-  }
-  function closeSearch() {
-    if (!modal) return;
-    modal.classList.remove('open');
-    sel = -1;
-  }
-  function paintSel() {
-    if (!results) return;
-    results.querySelectorAll('.result').forEach((el, k) => el.classList.toggle('sel', k === sel));
-  }
-  function runSearch(q) {
-    if (!results) return;
-    if (q.trim().length < 2) { results.innerHTML = '<div class="empty">اكتب حرفين على الأقل.</div>'; return; }
-    results.innerHTML = '<div class="empty">بيدوّر…</div>';
-    fetch('/api/search/?q=' + encodeURIComponent(q))
-      .then((r) => r.json())
-      .then((d) => {
-        const list = (d.results || []);
-        if (!list.length) { results.innerHTML = '<div class="empty">مفيش نتايج. جرّب كلمة تانية.</div>'; return; }
-        results.innerHTML = list.map((r) => `<a class="result" href="${r.url}">
-            <span>${escapeHtml(r.title)}</span>
-            <span class="rs">${escapeHtml(r.section)}</span>
-          </a>`).join('');
-        sel = 0; paintSel();
-      })
-      .catch(() => { results.innerHTML = '<div class="empty">البحث مش شغال دلوقتي.</div>'; });
-  }
-  function escapeHtml(s) {
-    return String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  }
-
-  document.addEventListener('click', (e) => {
-    if (e.target.closest('[data-search-open]')) return openSearch();
-    if (e.target.closest('[data-search-close]')) return closeSearch();
-    if (modal && modal.classList.contains('open') && e.target === modal) return closeSearch();
-  });
-  document.addEventListener('input', (e) => {
-    if (e.target !== input) return;
-    clearTimeout(timer);
-    const q = input.value;
-    timer = setTimeout(() => runSearch(q), 220);
-  });
-  document.addEventListener('keydown', (e) => {
-    const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(); return; }
-    if (e.key === 'Escape') return closeSearch();
-    if (!modal || !modal.classList.contains('open')) return;
-    const items = results ? Array.from(results.querySelectorAll('.result')) : [];
-    if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(items.length - 1, sel + 1); paintSel(); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); paintSel(); }
-    else if (e.key === 'Enter' && items[sel]) { e.preventDefault(); window.location.href = items[sel].getAttribute('href'); }
-    else if (typing && e.key === 'Enter' && items[0]) { window.location.href = items[0].getAttribute('href'); }
-  });
-
   window.addEventListener('ls:progress', paintProgress);
   document.addEventListener('DOMContentLoaded', paintProgress);
   paintProgress();
+
+  /* ---------- التخطيط (desktop / tablet / stack) ---------- */
+  function layout() {
+    const w = window.innerWidth;
+    const l = w >= 1180 ? 'desktop' : w >= 800 ? 'tablet' : 'stack';
+    if (root.getAttribute('data-layout') !== l) {
+      root.setAttribute('data-layout', l);
+      if (l === 'desktop') root.classList.remove('is-drawer');
+    }
+  }
+  window.addEventListener('resize', layout);
+  layout();
+
+  /* ---------- رسالة "قريباً" ---------- */
+  let toastTimer = null;
+  function toast(msg) {
+    const t = $('toast'), tx = $('toast-text');
+    if (!t || !tx) return;
+    tx.textContent = msg;
+    t.classList.add('is-on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('is-on'), 1800);
+  }
+  window.LS = { toast };
+
+  /* ---------- الوضع الليلي: انتقال دائري من الزرار ---------- */
+  function applyTheme(t) {
+    root.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light');
+    const m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.setAttribute('content', t === 'dark' ? '#211e1a' : '#f4ebe0');
+  }
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-theme-toggle]');
+    if (!btn) return;
+    const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem(THEME_KEY, next); } catch (err) {}
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { applyTheme(next); return; }
+    const r = btn.getBoundingClientRect();
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const rad = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    const vt = document.startViewTransition(() => applyTheme(next));
+    vt.ready.then(() => {
+      root.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${rad}px at ${x}px ${y}px)`] },
+        { duration: 520, easing: 'cubic-bezier(.2,.7,.2,1)', pseudoElement: '::view-transition-new(root)' });
+    }).catch(() => {});
+  });
+
+  /* ---------- الشجرة وبطاقة التقدّم ---------- */
+  document.addEventListener('click', (e) => {
+    const h = e.target.closest('.mod__head');
+    if (h) {
+      const mod = h.closest('.mod');
+      mod.classList.toggle('is-open');
+      h.setAttribute('aria-expanded', mod.classList.contains('is-open') ? 'true' : 'false');
+      return;
+    }
+    const p = e.target.closest('.progress__head');
+    if (p) {
+      const box = p.closest('.progress');
+      box.classList.toggle('is-open');
+      p.setAttribute('aria-expanded', box.classList.contains('is-open') ? 'true' : 'false');
+    }
+  });
+
+  /* ---------- القايمة الجانبية (موبايل/لوح) ---------- */
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-drawer-open]')) { root.classList.add('is-drawer'); return; }
+    if (e.target.closest('[data-drawer-close]')) { root.classList.remove('is-drawer'); return; }
+    if (root.classList.contains('is-drawer') && e.target.closest('.lesson a')) root.classList.remove('is-drawer');
+  });
+
+  /* ---------- قايمة اللغة + "قريباً" ---------- */
+  const langBtn = $('lang-btn'), langMenu = $('lang-menu');
+  function setLang(open) {
+    if (!langBtn || !langMenu) return;
+    langBtn.classList.toggle('is-open', open);
+    langBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    langMenu.classList.toggle('is-open', open);
+    langMenu.setAttribute('aria-hidden', open ? 'false' : 'true');
+  }
+  document.addEventListener('click', (e) => {
+    const soon = e.target.closest('[data-soon]');
+    if (soon) { setLang(false); toast(soon.getAttribute('data-soon') + ' قريباً'); return; }
+    if (e.target.closest('#lang-btn')) { setLang(!langMenu.classList.contains('is-open')); return; }
+    if (langMenu && langMenu.classList.contains('is-open') && !e.target.closest('#lang-menu')) setLang(false);
+  });
+
+  /* ---------- البحث السريع ---------- */
+  const sx = $('sx'), input = $('sx-input'), list = $('sx-list'), clearBtn = $('sx-clear'), countEl = $('sx-count');
+  let index = null, items = [], sel = 0, opened = false;
+  const FOLDERS = ['sand', 'violet', 'green', 'orange', 'blue', 'teal', 'rose', 'slate', 'olive'];
+  const norm = (s) => String(s || '').toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+
+  function loadIndex() {
+    if (index) return Promise.resolve(index);
+    return fetch('/api/search-index/').then((r) => r.json()).then((d) => { index = d.lessons || []; return index; }).catch(() => { index = []; return index; });
+  }
+  function mark(text, q) {
+    const t = String(text || '');
+    if (!q) return esc(t);
+    const i = norm(t).indexOf(q);
+    if (i < 0) return esc(t);
+    return esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + q.length)) + '</mark>' + esc(t.slice(i + q.length));
+  }
+  function openSearch() {
+    if (!sx) return;
+    sx.hidden = false; opened = true;
+    requestAnimationFrame(() => sx.classList.add('is-open'));
+    loadIndex().then(() => run(input.value));
+    setTimeout(() => input.focus(), 30);
+  }
+  function closeSearch() {
+    if (!sx || !opened) return;
+    opened = false; sx.classList.remove('is-open');
+    setTimeout(() => { if (!opened) sx.hidden = true; }, 200);
+  }
+  function run(raw) {
+    if (!index) return;
+    const store = readStore();
+    const q = norm(raw.trim());
+    clearBtn.hidden = !raw;
+    const secOrder = [], groups = {};
+    let n = 0, lessonsN = 0, conceptsN = 0;
+    index.forEach((l) => {
+      const hit = !q || norm(l.title).includes(q) || norm(l.desc).includes(q) || norm(l.section).includes(q);
+      const rows = [];
+      if (hit) rows.push({ kind: 'lesson', l });
+      if (q) l.concepts.forEach((c) => { if (norm(c.t).includes(q) || norm(c.x).includes(q)) rows.push({ kind: 'concept', l, c }); });
+      rows.forEach((r) => {
+        if (!groups[l.section]) { groups[l.section] = []; secOrder.push(l.section); }
+        groups[l.section].push(r); n++;
+        if (r.kind === 'lesson') lessonsN++; else conceptsN++;
+      });
+    });
+    items = [];
+    if (!n) {
+      list.innerHTML = `<div class="sx__empty"><div class="sx__empty-title">مفيش نتايج لـ «${esc(raw)}»</div><p>جرّب كلمة تانية، أو اختار من الأفكار دي:</p>
+        <div class="sx__chips">${['Load Balancer', 'Cache', 'HTTP', 'Python', 'Agent'].map((s) => `<button type="button" data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`;
+      countEl.textContent = '';
+      return;
+    }
+    let html = '';
+    secOrder.forEach((sec, si) => {
+      html += `<div class="sx__group"><span>${String(si + 1).padStart(2, '0')} · ${esc(sec)}</span><span>${groups[sec].length}</span></div>`;
+      groups[sec].forEach((r) => {
+        const k = items.length; items.push(r);
+        const l = r.l;
+        const f = FOLDERS[si % FOLDERS.length];
+        const url = r.kind === 'concept' ? l.url + '#/' + r.c.n : l.url;
+        const done = store[l.key];
+        if (r.kind === 'lesson') {
+          html += `<a class="sx__item${k === sel ? ' is-sel' : ''}" href="${esc(url)}" data-i="${k}">
+            <span class="sx__icon"><svg class="folder folder--${f}" width="18" height="18" viewBox="0 0 24 24"><use href="#i-folder"/></svg></span>
+            <span class="sx__main"><span class="sx__title">${mark(l.title, q)}<span class="sx__meta">${esc(l.course)}</span></span><span class="sx__text">${mark(l.desc, q)}</span></span>
+            <span class="sx__side">${done ? '<span class="sx__done">✓</span>' : ''}<span class="sx__steps">${l.steps} خطوة</span><kbd class="sx__enter" dir="ltr">↵</kbd></span></a>`;
+        } else {
+          html += `<a class="sx__item${k === sel ? ' is-sel' : ''}" href="${esc(url)}" data-i="${k}">
+            <span class="sx__icon sx__icon--concept"><svg class="i" width="16" height="16"><use href="#i-bulb"/></svg></span>
+            <span class="sx__main"><span class="sx__title">${mark(r.c.t, q)}<span class="sx__meta">${esc(l.title)}</span></span><span class="sx__text">${mark(r.c.x, q)}</span></span>
+            <span class="sx__side"><span class="sx__chip">فكرة</span><kbd class="sx__enter" dir="ltr">↵</kbd></span></a>`;
+        }
+      });
+    });
+    list.innerHTML = html;
+    if (sel >= items.length) sel = 0;
+    countEl.textContent = `${lessonsN} درس${conceptsN ? ' · ' + conceptsN + ' فكرة' : ''}`;
+    paintSel(false);
+  }
+  function paintSel(scroll) {
+    list.querySelectorAll('.sx__item').forEach((el, k) => el.classList.toggle('is-sel', k === sel));
+    if (scroll !== false) { const el = list.querySelector('.sx__item.is-sel'); if (el) el.scrollIntoView({ block: 'nearest' }); }
+  }
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-search-open]')) { openSearch(); return; }
+    if (e.target.closest('[data-search-close]')) { closeSearch(); return; }
+    const c = e.target.closest('.sx__chips button');
+    if (c) { input.value = c.getAttribute('data-q'); sel = 0; run(input.value); input.focus(); return; }
+    if (e.target.closest('#sx-clear')) { input.value = ''; sel = 0; run(''); input.focus(); }
+  });
+  if (input) input.addEventListener('input', () => { sel = 0; run(input.value); });
+  if (list) list.addEventListener('mousemove', (e) => {
+    const it = e.target.closest('.sx__item'); if (!it) return;
+    const k = +it.getAttribute('data-i'); if (k !== sel) { sel = k; paintSel(false); }
+  });
+  document.addEventListener('keydown', (e) => {
+    const typing = /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '');
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); opened ? closeSearch() : openSearch(); return; }
+    if (e.key === '/' && !typing && !opened) { e.preventDefault(); openSearch(); return; }
+    if (e.key === 'Escape') {
+      if (opened) { closeSearch(); return; }
+      setLang(false); root.classList.remove('is-drawer'); return;
+    }
+    if (!opened) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(items.length - 1, sel + 1); paintSel(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); paintSel(); }
+    else if (e.key === 'Enter') {
+      const el = list.querySelectorAll('.sx__item')[sel];
+      if (el) { e.preventDefault(); window.location.href = el.getAttribute('href'); }
+    }
+  });
 })();

@@ -5,6 +5,9 @@ from django.shortcuts import get_object_or_404, redirect, render
 from .models import Course, Lesson, Section, Step
 
 
+FOLDERS = ["sand", "violet", "green", "orange", "blue", "teal", "rose", "slate", "olive"]
+
+
 def _published_courses():
     return Course.objects.filter(is_published=True).order_by("order", "id")
 
@@ -43,6 +46,7 @@ def build_tree(active_section=None, active_key=None):
             "lessons": lessons,
             "count": len(lessons),
             "color": color,
+            "folder": FOLDERS[len(out) % len(FOLDERS)],
             "open": (active_section == s.slug) or (active_section is None and len(out) == 0),
         })
     return {"sections": out, "total": total_lessons, "active_key": active_key}
@@ -63,6 +67,17 @@ def home(request):
             "courses": len(courses),
             "color": courses[0].color if courses else "#d6e5f6",
         })
+    first = None
+    for sec in sections:
+        for c in [c for c in sec["obj"].courses.filter(is_published=True) if not c.coming_soon]:
+            first = c.published_lessons().first()
+            if first:
+                break
+        if first:
+            break
+    if first:
+        c = first.unit.course
+        return lesson(request, c.section.slug, c.slug, first.slug)
     tree = build_tree()
     return render(request, "courses/home.html", {"sections": sections, "tree": tree, "nav": "learn"})
 
@@ -105,16 +120,19 @@ def course(request, section_slug, course_slug):
 
 
 def _learn_list(lesson):
-    """قائمة "هتتعلم" — عناوين الخطوات المهمة في الدرس."""
+    """قائمة "هتتعلم" — عناوين الخطوات المهمة، كل عنوان مربوط برقم الخطوة اللي بيتحقق عندها."""
     items = []
-    for s in lesson.steps.all():
-        if s.type in (Step.NOTE, Step.DIAGRAM) and s.title:
-            items.append(s.title)
+    for i, s in enumerate(lesson.steps.all()):
+        label = ""
+        if s.type in (Step.NOTE, Step.DIAGRAM, Step.CODE) and s.title:
+            label = s.title
         elif s.type == Step.QUIZ and s.question:
-            items.append(s.question)
-    if not items:
-        items = [lesson.description] if lesson.description else []
-    return items[:6]
+            label = s.question
+        if label:
+            items.append({"text": label, "step": i})
+    if not items and lesson.description:
+        items = [{"text": lesson.description, "step": 0}]
+    return items[:5]
 
 
 def lesson(request, section_slug, course_slug, lesson_slug):
@@ -158,6 +176,25 @@ def lesson(request, section_slug, course_slug, lesson_slug):
         "learn": _learn_list(les),
         "nav": "learn",
     })
+
+
+def search_index(request):
+    """فهرس كامل للبحث السريع (Ctrl+K): كل الدروس مع أفكارها، بيتفلتر في المتصفح."""
+    out = []
+    qs = Lesson.objects.filter(is_published=True, unit__course__is_published=True, unit__course__coming_soon=False,
+                               unit__course__section__is_published=True).select_related("unit__course__section").prefetch_related("steps")
+    qs = qs.order_by("unit__course__section__order", "unit__course__order", "unit__order", "order")
+    for l in qs:
+        c = l.unit.course
+        concepts = []
+        for st in l.steps.all():
+            lab = st.title or st.question or st.target or ""
+            if lab and st.type in ("note", "diagram", "code", "quiz", "phrase"):
+                concepts.append({"t": lab[:80], "x": (st.text or st.explanation or st.meaning or "")[:110], "n": st.order + 1})
+        out.append({"title": l.title, "desc": l.description, "url": l.get_absolute_url(), "key": f"{c.section.slug}/{c.slug}/{l.slug}",
+                    "section": c.section.name, "course": c.name, "color": c.color, "steps": len(concepts) or l.steps.count(),
+                    "concepts": concepts[:12]})
+    return JsonResponse({"lessons": out})
 
 
 def search(request):

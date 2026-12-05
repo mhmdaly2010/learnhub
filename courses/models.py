@@ -141,6 +141,16 @@ class Step(models.Model):
     # رسم متحرك
     diagram_nodes = models.TextField("عناصر الرسم", blank=True, help_text="عنصر في كل سطر، بالترتيب. مثال: المستخدم / Load Balancer / سيرفر ١")
 
+    # شرح الخطوة في اللوحة الجانبية (كله اختياري)
+    chapter = models.CharField("نوع الفصل (شارة الخطوة)", max_length=10, blank=True,
+                               choices=[("problem", "المشكلة"), ("idea", "الفكرة"), ("technique", "التقنية"), ("solution", "الحل"), ("review", "مراجعة"), ("warn", "تحذير")],
+                               help_text="اتركه فاضي ويتحدد تلقائي من نوع الخطوة وترتيبها.")
+    callout = models.TextField("الفكرة الأساسية (بطاقة ملوّنة تحت الشرح)", blank=True)
+    callout_kind = models.CharField("نوع البطاقة", max_length=8, blank=True, default="insight",
+                                    choices=[("insight", "فكرة أساسية"), ("tip", "معلومة مفيدة"), ("warn", "تحذير"), ("next", "الجاي")])
+    changes = models.TextField("إيه اللي اتغيّر (سطر لكل تغيير، يبدأ بـ + أو ~ أو -)", blank=True)
+    metrics = models.TextField("عدّادات المسرح (سطر لكل عدّاد: الاسم = القيمة)", blank=True,
+                               help_text="مثال: زمن الاستجابة = 120 ms. لو فاضي بيظهر عدّادات الخطوة والتقدّم.")
     # كود
     code = models.TextField("الكود", blank=True)
     output = models.TextField("الناتج (اختياري)", blank=True)
@@ -201,6 +211,29 @@ class Step(models.Model):
             raise ValidationError(err)
 
     def to_player(self):
+        d = self._to_player()
+        extra = {}
+        if self.chapter:
+            extra["chapter"] = self.chapter
+        if self.callout:
+            extra["callout"] = {"kind": self.callout_kind or "insight", "text": self.callout}
+        ch = []
+        for ln in self._lines(self.changes):
+            k = ln[0] if ln[0] in "+~-" else "+"
+            ch.append([k, ln.lstrip("+~- ").strip() if ln[0] in "+~-" else ln])
+        if ch:
+            extra["changes"] = ch
+        ms = []
+        for ln in self._lines(self.metrics):
+            if "=" in ln:
+                a, b = ln.split("=", 1)
+                ms.append([a.strip(), b.strip()])
+        if ms:
+            extra["metrics"] = ms
+        d.update(extra)
+        return d
+
+    def _to_player(self):
         """الشكل اللي مشغّل الدروس (player.js) بيفهمه."""
         t = self.type
         if t == self.NOTE:
@@ -213,7 +246,7 @@ class Step(models.Model):
             frames = []
             for f in self.frames.all():
                 hl = [int(x) - 1 for x in f.highlight.replace("،", ",").replace(" ", ",").split(",") if x.strip().isdigit()]
-                frames.append({"hl": hl, "text": f.text})
+                frames.append({"hl": hl, "text": f.text, "label": f.label})
             return {"type": "diagram", "title": self.title, "nodes": self._lines(self.diagram_nodes), "frames": frames}
         if t == self.CODE:
             return {"type": "code", "title": self.title, "code": self.code, "out": self.output, "text": self.text}
@@ -245,6 +278,7 @@ class DiagramFrame(models.Model):
     order = models.PositiveIntegerField("الترتيب", default=0)
     highlight = models.CharField("العناصر المضاءة (أرقامها)", max_length=60, help_text="أرقام العناصر بالترتيب اللي كتبته (١ للأول). مثال: 1,2")
     text = models.TextField("الشرح اللي يظهر في الخطوة دي")
+    label = models.CharField("تسمية على السهم (اختياري)", max_length=60, blank=True)
 
     class Meta:
         ordering = ["order", "id"]

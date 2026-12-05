@@ -1,19 +1,19 @@
 {% extends "courses/base.html" %}
 {% block title %}منصة التعلّم التفاعلي{% endblock %}
 {% block shell %}
-<div class="shell shell--wide">
+<div class="body">
   {% include "courses/_tree.html" %}
-  <main class="sheet">
-    <div class="page-head">
-      <div class="crumbs"><span>الرئيسية</span></div>
-      <div class="head-row">
+  <main class="sheet sheet--page">
+    <div class="lesson-head">
+      <div class="crumb"><span>الرئيسية</span></div>
+      <div class="lesson-head__row">
         <div class="grow">
-          <h1 class="page-title">اتعلّم بالخطوة، بالعربي</h1>
-          <p class="page-dek">كل درس رحلة قصيرة: شرح، رسم متحرك تمشي فيه إطار بإطار، وأسئلة تختبر نفسك — والتقدّم بيتحفظ لوحده.</p>
+          <h1 class="title">اتعلّم بالخطوة، بالعربي</h1>
+          <p class="subtitle">كل درس رحلة قصيرة: شرح، رسم متحرك تمشي فيه إطار بإطار، وأسئلة تختبر نفسك — والتقدّم بيتحفظ لوحده.</p>
         </div>
-        <div class="pills">
-          <span class="pill">▤ {{ tree.total }} درس</span>
-          <span class="pill pill--green">✓ <span id="done-total-3">0</span> مكتمل</span>
+        <div class="tags">
+          <span class="tag tag--sand">▤ {{ tree.total }} درس</span>
+          <span class="tag tag--mint">✓ <span id="done-total-3">0</span> مكتمل</span>
         </div>
       </div>
     </div>

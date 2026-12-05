@@ -1,15 +1,15 @@
 {% extends "courses/base.html" %}
 {% block title %}{{ section.name }}{% endblock %}
 {% block shell %}
-<div class="shell shell--wide">
+<div class="body">
   {% include "courses/_tree.html" %}
-  <main class="sheet">
-    <div class="page-head">
-      <div class="crumbs"><a href="{% url 'home' %}">الرئيسية</a><span class="sep">/</span><span>{{ section.name }}</span></div>
-      <div class="head-row">
+  <main class="sheet sheet--page">
+    <div class="lesson-head">
+      <div class="crumb"><a href="{% url 'home' %}">الرئيسية</a><span>/</span><span>{{ section.name }}</span></div>
+      <div class="lesson-head__row">
         <div class="grow">
-          <h1 class="page-title">{{ section.icon }} {{ section.name }}</h1>
-          <p class="page-dek">{{ section.description }}</p>
+          <h1 class="title">{{ section.icon }} {{ section.name }}</h1>
+          <p class="subtitle">{{ section.description }}</p>
         </div>
       </div>
     </div>

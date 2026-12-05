@@ -1,0 +1,120 @@
+{
+ "version": 1,
+ "sections": [
+  {
+   "id": "web",
+   "name": "تطوير الويب",
+   "icon": "🌐",
+   "desc": "أساسيات بناء مواقع الويب.",
+   "courses": [
+    {
+     "id": "http",
+     "name": "أساسيات HTTP",
+     "badge": "WEB",
+     "color": "#2563eb",
+     "desc": "إزاي المتصفح بيكلم السيرفر.",
+     "speech": "",
+     "units": [
+      {
+       "title": "الوحدة ١: الطلب والرد",
+       "lessons": [
+        {
+         "id": "request-response",
+         "title": "الطلب والرد",
+         "desc": "أبسط دورة بين المتصفح والسيرفر.",
+         "steps": [
+          {
+           "type": "note",
+           "title": "الفكرة",
+           "text": "المتصفح بيبعت طلب (Request) والسيرفر بيرد برد (Response)."
+          },
+          {
+           "type": "diagram",
+           "title": "رحلة الطلب",
+           "nodes": [
+            "المتصفح",
+            "السيرفر",
+            "قاعدة البيانات"
+           ],
+           "frames": [
+            {
+             "hl": [
+              0
+             ],
+             "text": "المتصفح بيبعت طلب GET."
+            },
+            {
+             "hl": [
+              0,
+              1
+             ],
+             "text": "السيرفر بيستقبل الطلب."
+            },
+            {
+             "hl": [
+              1,
+              2
+             ],
+             "text": "السيرفر بيسأل قاعدة البيانات."
+            }
+           ]
+          },
+          {
+           "type": "code",
+           "title": "طلب بسيط",
+           "code": "GET /index.html HTTP/1.1\\nHost: example.com",
+           "out": "200 OK",
+           "text": "ده شكل الطلب والرد."
+          },
+          {
+           "type": "phrase",
+           "t": "Hello",
+           "p": "هيلو",
+           "a": "مرحباً",
+           "note": "مثال لبطاقة عبارة (للكورسات اللغوية، حدد speech مثل en-US)"
+          },
+          {
+           "type": "dialog",
+           "lines": [
+            [
+             "A",
+             "Hi, how are you?",
+             "أهلاً، عامل إيه؟"
+            ],
+            [
+             "B",
+             "Fine, thanks.",
+             "تمام، شكراً."
+            ]
+           ]
+          },
+          {
+           "type": "quiz",
+           "q": "أي طريقة بنستخدمها لقراءة بيانات؟",
+           "opts": [
+            "POST",
+            "GET",
+            "DELETE"
+           ],
+           "ans": 1,
+           "why": "GET للقراءة."
+          },
+          {
+           "type": "build",
+           "prompt": "رتّب: أنا أحب البرمجة",
+           "answer": "I love programming",
+           "extra": [
+            "hate",
+            "code"
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

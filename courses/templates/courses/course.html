@@ -1,19 +1,19 @@
 {% extends "courses/base.html" %}
 {% block title %}{{ course.name }}{% endblock %}
 {% block shell %}
-<div class="shell shell--wide">
+<div class="body">
   {% include "courses/_tree.html" %}
-  <main class="sheet">
-    <div class="page-head">
-      <div class="crumbs"><a href="{% url 'home' %}">الرئيسية</a><span class="sep">/</span><a href="{{ section.get_absolute_url }}">{{ section.name }}</a><span class="sep">/</span><span>{{ course.name }}</span></div>
-      <div class="head-row">
+  <main class="sheet sheet--page">
+    <div class="lesson-head">
+      <div class="crumb"><a href="{% url 'home' %}">الرئيسية</a><span>/</span><a href="{{ section.get_absolute_url }}">{{ section.name }}</a><span>/</span><span>{{ course.name }}</span></div>
+      <div class="lesson-head__row">
         <div class="grow">
-          <h1 class="page-title">{{ course.name }}</h1>
-          <p class="page-dek">{{ course.description }}</p>
+          <h1 class="title">{{ course.name }}</h1>
+          <p class="subtitle">{{ course.description }}</p>
         </div>
-        <div class="pills">
-          <span class="pill">▤ {{ total }} درس</span>
-          <span class="pill pill--green">✓ <b class="done-n">0</b> مكتمل</span>
+        <div class="tags">
+          <span class="tag tag--sand">▤ {{ total }} درس</span>
+          <span class="tag tag--mint">✓ <b class="done-n">0</b> مكتمل</span>
         </div>
       </div>
     </div>

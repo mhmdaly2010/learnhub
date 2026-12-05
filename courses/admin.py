@@ -149,6 +149,7 @@ class StepAdmin(admin.ModelAdmin):
         ("كود", {"classes": ("g-code",), "fields": ("code", "output")}),
         ("سؤال اختيار", {"classes": ("g-quiz",), "fields": ("question", "options", "correct_option", "explanation")}),
         ("ترتيب جملة", {"classes": ("g-build",), "fields": ("build_prompt", "build_answer", "build_extra")}),
+        ("شرح اللوحة الجانبية (اختياري، لكل الأنواع)", {"classes": ("collapse",), "fields": ("chapter", "callout_kind", "callout", "changes", "metrics")}),
     )
 
     class Media:

@@ -45,4 +45,5 @@ router.register("courses", CourseViewSet, basename="api-course")
 router.register("lessons", LessonViewSet, basename="api-lesson")
 urlpatterns = router.urls + [
     path("search/", views.search, name="api-search"),
+    path("search-index/", views.search_index, name="api-search-index"),
 ]
