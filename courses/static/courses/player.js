@@ -520,7 +520,9 @@
       if (my !== speakQ || k >= blocks.length) { if (my === speakQ && sp) sp.classList.remove('is-speaking'); blocks.forEach((b) => b.classList.remove('is-reading')); return; }
       const b = blocks[k++];
       blocks.forEach((x) => x.classList.toggle('is-reading', x === b));
-      const u = new SpeechSynthesisUtterance(b.textContent);
+      const spoken = cleanSay(b.textContent);
+      if (!spoken) { next(); return; }
+      const u = new SpeechSynthesisUtterance(spoken);
       const v = pickVoice(); u.lang = v ? v.lang : T.voiceFallbackLang; if (v) u.voice = v; u.rate = 0.95 * sayRate() / RATES.normal;
       u.onend = next; u.onerror = () => { if (my === speakQ) next(); };
       speechSynthesis.speak(u);
@@ -719,10 +721,11 @@
   });
 
   function cleanSay(text) {
+    /* كل علامات الجمع والشرطات المائلة والأسهم بتتشال قبل النطق (ومعها ___ وعلامات القوائم في أول النص) */
     return String(text || '')
       .replace(/___/g, ' ')
-      .replace(/[+/|]/g, ' ')
-      .replace(/^[\s\-*#0-9.)(،,]+/, '')
+      .replace(/[+\uFF0B\uFE62\u207A\u2795\u271A/\\\uFF0F\uFF3C|\uFF5C\u2192\u2190\u21D2\u279C]/g, ' ')
+      .replace(/^[\s\-*#\u2022\u060C,]+/, '')
       .replace(/\s+/g, ' ')
       .trim();
   }
