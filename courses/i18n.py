@@ -375,6 +375,10 @@ UI_JS = {
         "readAloud": "قراءة بصوت عالي",
         "chooseVoice": "اختيار الصوت",
         "voiceFallbackLang": "ar-SA",
+        "speedLabel": "سرعة الصوت",
+        "rateSlow": "بطيء",
+        "rateNormal": "عادي",
+        "rateFast": "سريع",
     },
     "en": {
         "lang": "en",
@@ -503,5 +507,9 @@ UI_JS = {
         "readAloud": "Read aloud",
         "chooseVoice": "Choose voice",
         "voiceFallbackLang": "en-US",
+        "speedLabel": "Voice speed",
+        "rateSlow": "Slow",
+        "rateNormal": "Normal",
+        "rateFast": "Fast",
     },
 }
