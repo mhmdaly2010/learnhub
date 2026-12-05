@@ -12,8 +12,8 @@ def _published_courses():
     return Course.objects.filter(is_published=True).order_by("order", "id")
 
 
-def build_tree(active_section=None, active_key=None):
-    """شجرة المحتوى اللي بتظهر في الشريط الجانبي: أقسام ← دروس."""
+def build_tree(active_section=None, active_key=None, active_course=None, active_unit=None):
+    """شجرة المحتوى اللي بتظهر في الشريط الجانبي: أقسام ← كورسات ← وحدات ← دروس."""
     sections = (
         Section.objects.filter(is_published=True)
         .order_by("order", "id")
@@ -25,29 +25,71 @@ def build_tree(active_section=None, active_key=None):
     out = []
     total_lessons = 0
     for s in sections:
-        lessons = []
+        courses_out = []
+        section_keys = []
         for c in s.courses.all():
             if c.coming_soon:
                 continue
+            units_out = []
+            course_keys = []
             for u in c.units.all():
-                for l in u.lessons.all():
-                    lessons.append({
+                u_lessons = [
+                    {
                         "title": l.title,
                         "url": l.get_absolute_url(),
                         "key": f"{s.slug}/{c.slug}/{l.slug}",
                         "course": c.name,
-                    })
-        if not lessons:
+                    }
+                    for l in u.lessons.all()
+                ]
+                if not u_lessons:
+                    continue
+                u_keys = [l["key"] for l in u_lessons]
+                unit_open = (active_unit is not None and u.id == active_unit) or (
+                    active_key is not None and active_key in u_keys
+                )
+                units_out.append({
+                    "id": u.id,
+                    "title": u.title,
+                    "lessons": u_lessons,
+                    "count": len(u_lessons),
+                    "keys": ",".join(u_keys),
+                    "open": unit_open,
+                })
+                course_keys.extend(u_keys)
+            if not units_out:
+                continue
+            course_open = (active_section == s.slug and active_course == c.slug) or any(
+                u["open"] for u in units_out
+            )
+            courses_out.append({
+                "obj": c,
+                "name": c.name,
+                "slug": c.slug,
+                "color": c.color,
+                "units": units_out,
+                "count": len(course_keys),
+                "keys": ",".join(course_keys),
+                "open": course_open,
+            })
+            section_keys.extend(course_keys)
+        if not courses_out:
             continue
-        total_lessons += len(lessons)
-        color = s.courses.first().color if s.courses.exists() else "#d6e5f6"
+
+        total_lessons += len(section_keys)
+        section_open = (
+            (active_section == s.slug)
+            or any(c["open"] for c in courses_out)
+            or (active_section is None and active_key is None and len(out) == 0)
+        )
         out.append({
             "obj": s,
-            "lessons": lessons,
-            "count": len(lessons),
-            "color": color,
+            "courses": courses_out,
+            "count": len(section_keys),
+            "keys": ",".join(section_keys),
+            "color": courses_out[0]["color"] or "#d6e5f6",
             "folder": FOLDERS[len(out) % len(FOLDERS)],
-            "open": (active_section == s.slug) or (active_section is None and len(out) == 0),
+            "open": section_open,
         })
     return {"sections": out, "total": total_lessons, "active_key": active_key}
 
@@ -115,7 +157,7 @@ def course(request, section_slug, course_slug):
                 "unit": u,
                 "lessons": [{"obj": l, "key": f"{c.section.slug}/{c.slug}/{l.slug}", "steps": l.steps.count()} for l in lessons],
             })
-    tree = build_tree(active_section=c.section.slug)
+    tree = build_tree(active_section=c.section.slug, active_course=c.slug)
     return render(request, "courses/course.html", {"course": c, "section": c.section, "units": units, "tree": tree, "total": total, "nav": "learn"})
 
 
@@ -166,7 +208,7 @@ def lesson(request, section_slug, course_slug, lesson_slug):
             "level": "مبتدئ" if idx < 3 else "متوسط",
         },
     }
-    tree = build_tree(active_section=c.section.slug, active_key=data["key"])
+    tree = build_tree(active_section=c.section.slug, active_course=c.slug, active_unit=les.unit_id, active_key=data["key"])
     return render(request, "courses/lesson.html", {
         "course": c,
         "section": c.section,

@@ -48,6 +48,44 @@ class PlatformTests(TestCase):
         self.assertContains(r, "iso.js")
         self.assertContains(r, "player.js")
 
+    def test_tree_hierarchy_and_open_state(self):
+        r = self.client.get("/s/lang/en/greetings/")
+        self.assertContains(r, "mod--section")
+        self.assertContains(r, "mod--course")
+        self.assertContains(r, "mod--unit")
+        self.assertContains(r, 'class="lesson ')
+        tree = r.context["tree"]
+        self.assertGreater(tree["total"], 0)
+        for sec in tree["sections"]:
+            self.assertTrue(sec["keys"])
+            self.assertGreater(sec["count"], 0)
+            for crs in sec["courses"]:
+                self.assertTrue(crs["keys"])
+                self.assertGreater(crs["count"], 0)
+                for unit in crs["units"]:
+                    self.assertTrue(unit["keys"])
+                    self.assertEqual(unit["count"], len(unit["lessons"]))
+        lang_sec = [s for s in tree["sections"] if s["obj"].slug == "lang"][0]
+        self.assertTrue(lang_sec["open"])
+        self.assertTrue(all(not s["open"] for s in tree["sections"] if s["obj"].slug != "lang"))
+        en_crs = [c for c in lang_sec["courses"] if c["slug"] == "en"][0]
+        de_crs = [c for c in lang_sec["courses"] if c["slug"] == "de"][0]
+        self.assertTrue(en_crs["open"])
+        self.assertFalse(de_crs["open"])
+        self.assertTrue(en_crs["units"][0]["open"])
+
+        sec_page = self.client.get("/s/lang/")
+        sec_lang = [s for s in sec_page.context["tree"]["sections"] if s["obj"].slug == "lang"][0]
+        self.assertTrue(sec_lang["open"])
+        self.assertTrue(all(not c["open"] for c in sec_lang["courses"]))
+
+        crs_page = self.client.get("/s/lang/en/")
+        crs_lang = [s for s in crs_page.context["tree"]["sections"] if s["obj"].slug == "lang"][0]
+        crs_en = [c for c in crs_lang["courses"] if c["slug"] == "en"][0]
+        self.assertTrue(crs_lang["open"])
+        self.assertTrue(crs_en["open"])
+        self.assertTrue(all(not u["open"] for u in crs_en["units"]))
+
     def test_search_api(self):
         r = self.client.get("/api/search/", {"q": "Balancer"})
         self.assertEqual(r.status_code, 200)

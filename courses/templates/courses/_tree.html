@@ -15,24 +15,52 @@
 
   <div class="course" id="course-tree">
     {% for s in tree.sections %}
-    <div class="mod {% if s.open %}is-open{% endif %}" data-keys="{% for l in s.lessons %}{{ l.key }}{% if not forloop.last %},{% endif %}{% endfor %}">
-      <button class="mod__head" type="button" aria-expanded="{{ s.open|yesno:'true,false' }}">
+    <div class="mod mod--section {% if s.open %}is-open{% endif %}">
+      <button class="mod__head" type="button" aria-expanded="{{ s.open|yesno:'true,false' }}" data-keys="{{ s.keys }}">
         <svg class="i mod__chev" width="14" height="14"><use href="#i-chev-right"/></svg>
         <svg class="folder folder--{{ s.folder }}" width="22" height="22" viewBox="0 0 24 24"><use href="#i-folder"/></svg>
         <span class="mod__title">{{ forloop.counter|stringformat:"02d" }}. {{ s.obj.name }}</span>
         <span class="mod__count"><b class="done-n">0</b>/{{ s.count }}</span>
       </button>
       <div class="mod__body"><div class="mod__clip">
-        <ul class="mod__lessons">
-          {% for l in s.lessons %}
-          <li class="lesson {% if l.key == tree.active_key %}is-current{% endif %}" data-key="{{ l.key }}">
-            <a href="{{ l.url }}" title="{{ l.title }}">
-              <span class="lesson__markbox"><svg class="i lesson__mark" width="16" height="16"><use href="#i-file"/></svg></span>
-              <span class="lesson__title">{{ l.title }}</span>
-            </a>
-          </li>
+        <div class="mod__children">
+          {% for c in s.courses %}
+          <div class="mod mod--course {% if c.open %}is-open{% endif %}">
+            <button class="mod__head" type="button" aria-expanded="{{ c.open|yesno:'true,false' }}" data-keys="{{ c.keys }}">
+              <svg class="i mod__chev" width="13" height="13"><use href="#i-chev-right"/></svg>
+              <svg class="i mod__ico" width="15" height="15"><use href="#i-book"/></svg>
+              <span class="mod__title">{{ c.name }}</span>
+              <span class="mod__count"><b class="done-n">0</b>/{{ c.count }}</span>
+            </button>
+            <div class="mod__body"><div class="mod__clip">
+              <div class="mod__children">
+                {% for u in c.units %}
+                <div class="mod mod--unit {% if u.open %}is-open{% endif %}">
+                  <button class="mod__head" type="button" aria-expanded="{{ u.open|yesno:'true,false' }}" data-keys="{{ u.keys }}">
+                    <svg class="i mod__chev" width="12" height="12"><use href="#i-chev-right"/></svg>
+                    <svg class="i mod__ico" width="14" height="14"><use href="#i-list"/></svg>
+                    <span class="mod__title">{{ u.title }}</span>
+                    <span class="mod__count"><b class="done-n">0</b>/{{ u.count }}</span>
+                  </button>
+                  <div class="mod__body"><div class="mod__clip">
+                    <ul class="mod__lessons">
+                      {% for l in u.lessons %}
+                      <li class="lesson {% if l.key == tree.active_key %}is-current{% endif %}" data-key="{{ l.key }}">
+                        <a href="{{ l.url }}" title="{{ l.title }}">
+                          <span class="lesson__markbox"><svg class="i lesson__mark" width="16" height="16"><use href="#i-file"/></svg></span>
+                          <span class="lesson__title">{{ l.title }}</span>
+                        </a>
+                      </li>
+                      {% endfor %}
+                    </ul>
+                  </div></div>
+                </div>
+                {% endfor %}
+              </div>
+            </div></div>
+          </div>
           {% endfor %}
-        </ul>
+        </div>
       </div></div>
     </div>
     {% empty %}
@@ -50,7 +78,7 @@
       <div class="bar"><span id="progress-bar" style="width:0"></span></div>
       <ul class="progress__list">
         {% for s in tree.sections %}
-        <li data-keys="{% for l in s.lessons %}{{ l.key }}{% if not forloop.last %},{% endif %}{% endfor %}"><span class="check"><svg class="i" width="11" height="11"><use href="#i-check"/></svg></span><span>{{ s.obj.name }}</span><span class="progress__count" dir="ltr"><b class="done-n">0</b> / {{ s.count }}</span></li>
+        <li data-keys="{{ s.keys }}"><span class="check"><svg class="i" width="11" height="11"><use href="#i-check"/></svg></span><span>{{ s.obj.name }}</span><span class="progress__count" dir="ltr"><b class="done-n">0</b> / {{ s.count }}</span></li>
         {% endfor %}
       </ul>
     </div></div>
