@@ -17,7 +17,7 @@ class PlatformTests(TestCase):
 
     def test_seed_counts(self):
         self.assertEqual(Section.objects.count(), 4)
-        self.assertEqual(Lesson.objects.count(), 13)
+        self.assertEqual(Lesson.objects.count(), 14)
         types = set(Step.objects.values_list("type", flat=True))
         self.assertEqual(types, {"note", "phrase", "dialog", "diagram", "code", "quiz", "build"})
 
@@ -26,7 +26,7 @@ class PlatformTests(TestCase):
         l.title = "عدّلته من الداشبورد"
         l.save()
         call_command("seed_content", verbosity=0)
-        self.assertEqual(Lesson.objects.count(), 13)
+        self.assertEqual(Lesson.objects.count(), 14)
         self.assertEqual(Lesson.objects.get(slug="caching").title, "عدّلته من الداشبورد")
 
     def test_pages(self):
@@ -250,7 +250,7 @@ class ImportTests(TestCase):
         call_command("seed_content", verbosity=0)
         call_command("import_content", str(self.path), verbosity=0)
         self.assertEqual(Section.objects.count(), 5)
-        self.assertEqual(Lesson.objects.count(), 14)
+        self.assertEqual(Lesson.objects.count(), 15)
         self.assertEqual(Section.objects.get(slug="web").order, 4)
         u = get_user_model().objects.create_user("imp_u", "imp@example.com", "pw12345!x")
         u.enrolled_courses.add(Course.objects.get(slug="http"))
@@ -775,7 +775,7 @@ class AuthTests(TestCase):
 
         prof = self.client.get("/profile/")
         self.assertEqual(prof.status_code, 200)
-        self.assertContains(prof, "1 / 13")
+        self.assertContains(prof, "1 / 14")
         self.assertContains(prof, "الـ Load Balancer")
 
         upd = self.client.post("/profile/", {"first_name": "Updated One", "email": "u1new@example.com"})
@@ -787,7 +787,7 @@ class AuthTests(TestCase):
         # User 2 does not see user 1's progress
         self.client.force_login(u2)
         self.assertEqual(self.client.get("/api/progress/").json()["completed"], [])
-        self.assertContains(self.client.get("/profile/"), "0 / 13")
+        self.assertContains(self.client.get("/profile/"), "0 / 14")
 
 
 class EnrollmentTests(TestCase):
@@ -928,3 +928,15 @@ class EnrollmentTests(TestCase):
         self.assertEqual(list(student.enrolled_courses.all()), [c2])
         self.assertNotIn(student, c1.students.all())
         self.assertIn(student, c2.students.all())
+
+
+
+class DiagramMotionTests(TestCase):
+    def test_cdn_frames_carry_latency_and_badges(self):
+        call_command("seed_content", verbosity=0)
+        step = Step.objects.get(lesson__slug="cdn", type="diagram")
+        frames = step.to_player()["frames"]
+        self.assertEqual([f.get("ms") for f in frames], [10, 280, 320, 20])
+        self.assertEqual(frames[1]["badge"], "Cache miss")
+        self.assertEqual(frames[1]["badge_at"], 1)
+        self.assertEqual(step.to_player("en")["frames"][2]["badge"], "Copy stored")

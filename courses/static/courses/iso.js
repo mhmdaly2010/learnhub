@@ -53,9 +53,9 @@
     const B2 = [cx, topY + b + H], R2 = [cx + a, topY + H], L2 = [cx - a, topY + H];
     const p = (pts) => pts.map((q) => f1(q[0]) + ',' + f1(q[1])).join(' ');
     return {
-      top: `<polygon points="${p([T, R, B, L])}" fill="${pal.top}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>`,
-      left: `<polygon points="${p([L, B, B2, L2])}" fill="${pal.left}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>`,
-      right: `<polygon points="${p([B, R, R2, B2])}" fill="${pal.right}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>`,
+      top: `<polygon points="${p([T, R, B, L])}" fill="${pal.top}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/><polygon points="${p([T, R, B, L])}" fill="url(#isoSheen)" pointer-events="none"/>`,
+      left: `<polygon points="${p([L, B, B2, L2])}" fill="${pal.left}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/><polygon points="${p([L, B, B2, L2])}" fill="url(#isoShade)" pointer-events="none"/>`,
+      right: `<polygon points="${p([B, R, R2, B2])}" fill="${pal.right}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/><polygon points="${p([B, R, R2, B2])}" fill="url(#isoShade)" pointer-events="none"/>`,
       geo: { T, R, B, L, B2, R2, L2, a, b, topY, baseY },
     };
   }
@@ -316,16 +316,35 @@
       <pattern id="isoFloor" width="40" height="23.1" patternUnits="userSpaceOnUse" patternTransform="translate(0 0)">
         <path d="M0 11.55 20 0l20 11.55L20 23.1z" fill="none" stroke="var(--line-strong)" stroke-width=".7" opacity=".45"/>
       </pattern>
+      <linearGradient id="isoSheen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <linearGradient id="isoShade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#2a1a08" stop-opacity=".22"/></linearGradient>
       <marker id="isoArrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1,1 L9,5 L1,9 z" fill="var(--ink)"/></marker>
       <filter id="isoGlow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
     </defs>
     <g class="cam"><rect class="floor" x="${f1(VBX - 400)}" y="${f1(VBY - 300)}" width="${f1(vw + 800)}" height="${f1(vh + 600)}" fill="url(#isoFloor)" opacity=".8"/>
-    <g class="layer-links"></g><g class="layer-ents"></g><g class="layer-packets"></g><g class="layer-over"></g></g>`;
+    <g class="layer-links"></g><g class="layer-ents"></g><g class="layer-packets"></g><g class="layer-over"></g></g>
+    <g class="meter" opacity="0"><rect class="meter-bg" rx="16" height="34"/><text class="meter-num" dominant-baseline="central" text-anchor="middle" font-size="18"></text></g>`;
     const cam = svg.querySelector('.cam');
     const gLinks = svg.querySelector('.layer-links');
     const gEnts = svg.querySelector('.layer-ents');
     const gPk = svg.querySelector('.layer-packets');
     const gOver = svg.querySelector('.layer-over');
+    const meter = svg.querySelector('.meter');
+    const meterTxt = meter.querySelector('.meter-num');
+    const meterBg = meter.querySelector('.meter-bg');
+    const hasMs = !isStatic && frames.some((f) => f.ms != null);
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let msShown = 0;
+    function paintMeter(v, tone) {
+      if (!hasMs) return;
+      meterTxt.textContent = '⏱ ' + Math.round(v) + ' ms';
+      meter.setAttribute('class', 'meter' + (tone ? ' meter--' + tone : ''));
+      meter.setAttribute('opacity', 1);
+      let tw = 90; try { tw = meterTxt.getComputedTextLength(); } catch (e) {}
+      const w = Math.max(110, tw + 30), cx = VBX + vw / 2, y0 = VBY + vh - 46;
+      meterBg.setAttribute('x', f1(cx - w / 2)); meterBg.setAttribute('y', f1(y0)); meterBg.setAttribute('width', f1(w));
+      meterTxt.setAttribute('x', f1(cx)); meterTxt.setAttribute('y', f1(y0 + 17.5));
+    }
 
     /* العناصر */
     const entEls = pos.map((p, i) => {
@@ -429,7 +448,12 @@
       const pk = document.createElementNS(NS, 'g');
       pk.setAttribute('class', 'pkt pkt--req');
       pk.innerHTML = '<circle r="6.5"/>';
+      const trail = [0.5, 0.3, 0.16].map((o, k) => { const c = document.createElementNS(NS, 'circle'); c.setAttribute('class', 'pkt-trail'); c.setAttribute('r', 5.5 - k * 1.3); c.setAttribute('opacity', 0); c.style.setProperty('--o', o); gPk.appendChild(c); return c; });
+      const hist = [];
       gPk.appendChild(pk);
+      const fr = frames[current] || {};
+      const msFrom = msShown;
+      const msTo = fr.ms != null ? fr.ms : null;
       clock = 0; lastT = 0;
       let fired = -1;
       function fx(i, ok) {
@@ -457,6 +481,12 @@
           pk.setAttribute('transform', `translate(${f1(pt.x)} ${f1(pt.y)})`);
           pk.setAttribute('class', 'pkt ' + (seg.kind === 'res' ? 'pkt--back' : failed && si === timeline.length - 1 ? 'pkt--fail' : 'pkt--req'));
           pk.style.opacity = 1;
+          hist.unshift([pt.x, pt.y]); if (hist.length > 14) hist.pop();
+          trail.forEach((c, k) => { const h = hist[(k + 1) * 3]; if (h) { c.setAttribute('cx', f1(h[0])); c.setAttribute('cy', f1(h[1])); c.setAttribute('opacity', c.style.getPropertyValue('--o')); } });
+          if (msTo != null) {
+            const q = reduce ? 1 : ease(Math.min(1, c / (timeline.length * HOP * 0.92)));
+            paintMeter(msFrom + (msTo - msFrom) * q, fr.tone);
+          }
           const arrivedIdx = si + (t > 0.97 ? 1 : 0);
           if (arrivedIdx !== fired && t > 0.97) {
             fired = arrivedIdx;
@@ -464,6 +494,8 @@
           }
         } else {
           pk.style.opacity = 0;
+          trail.forEach((c) => c.setAttribute('opacity', 0));
+          if (msTo != null) { paintMeter(msTo, fr.tone); msShown = msTo; }
           if (fired !== -2) { fired = -2; if (failAt != null) fx(failAt, false); }
         }
         if (c < 30) fired = -1;
@@ -555,9 +587,23 @@
       }
       const moved = [];
       for (let k = 0; k < hl.length - 1; k++) moved.push([hl[k], hl[k + 1]]);
-      info = { added, moved, hl, label: f.label || '' };
+      info = { added, moved, hl, label: f.label || '', ms: f.ms == null ? null : f.ms };
+      if (hasMs && f.ms == null) meter.setAttribute('opacity', 0);
+      if (hasMs && reduce && f.ms != null) { paintMeter(f.ms, f.tone); msShown = f.ms; }
       const chain = hl.length >= 2 ? hl : (isStatic ? nodes.map((_, i) => i) : []);
       if (chain.length >= 2) startLoop(chain, f.text || ''); else { if (raf) cancelAnimationFrame(raf); raf = null; clearTransient(); }
+      if (f.badge && hl.length) {
+        const bi = (f.badge_at != null && f.badge_at >= 0 && f.badge_at < n) ? f.badge_at : hl[hl.length - 1];
+        const p = pos[bi], h = HEIGHT[p.kind] || 90;
+        const g = document.createElementNS(NS, 'g');
+        g.setAttribute('class', 'badge badge--' + (f.tone || 'info'));
+        g.innerHTML = '<rect class="badge-bg" rx="12" height="24"/><text class="badge-txt" font-size="12.5" dominant-baseline="central" text-anchor="middle"></text>';
+        const t = g.querySelector('text'); t.textContent = f.badge; gOver.appendChild(g);
+        let tw = 50; try { tw = t.getComputedTextLength(); } catch (e) {}
+        const w = tw + 24, by = p.y - h - 30, bg = g.querySelector('rect');
+        bg.setAttribute('x', f1(p.x - w / 2)); bg.setAttribute('y', f1(by)); bg.setAttribute('width', f1(w));
+        t.setAttribute('x', f1(p.x)); t.setAttribute('y', f1(by + 13));
+      }
       // تسمية السهم
       if (f.label && hl.length >= 2) {
         const a = anchor(hl[0]), b = anchor(hl[1]);

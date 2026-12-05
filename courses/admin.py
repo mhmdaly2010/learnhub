@@ -219,7 +219,7 @@ class DialogInline(admin.TabularInline):
 class FrameInline(admin.TabularInline):
     model = DiagramFrame
     extra = 1
-    fields = ("order", "highlight", "text", "text_en", "label", "label_en")
+    fields = ("order", "highlight", "text", "text_en", "label", "label_en", "ms", "badge", "badge_en", "badge_node", "badge_tone")
 
 
 @admin.register(Step)

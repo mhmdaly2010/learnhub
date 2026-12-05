@@ -280,6 +280,110 @@
            "why_en": "TTL = Time To Live."
           }
          ]
+        },
+        {
+         "id": "cdn",
+         "title": "الـ CDN",
+         "title_en": "The CDN",
+         "desc": "إزاي الـ CDN بيقرّب الملفات من المستخدم.",
+         "desc_en": "How a CDN brings files closer to the user.",
+         "steps": [
+          {
+           "type": "note",
+           "title": "ليه نحتاج CDN؟",
+           "title_en": "Why do we need a CDN?",
+           "text": "لو السيرفر في أمريكا والمستخدم في القاهرة، كل صورة بتقطع مسافة طويلة. الـ **CDN** بيحتفظ بنسخة من الملفات في نقطة قريبة من المستخدم (Edge).",
+           "text_en": "If the server is in the US and the user is in Cairo, every image travels a long way. A **CDN** keeps a copy of the files at a point close to the user (the Edge)."
+          },
+          {
+           "type": "diagram",
+           "title": "CDN: Cache miss ثم Cache hit",
+           "title_en": "CDN: Cache miss then Cache hit",
+           "nodes": [
+            "المستخدم",
+            "CDN Edge",
+            "السيرفر الأصلي"
+           ],
+           "nodes_en": [
+            "User",
+            "CDN Edge",
+            "Origin server"
+           ],
+           "frames": [
+            {
+             "hl": [
+              0,
+              1
+             ],
+             "text": "المستخدم في القاهرة بيطلب صورة. الطلب بيروح لأقرب نقطة CDN، مش لسيرفر أمريكا.",
+             "text_en": "A user in Cairo requests an image. The request goes to the nearest CDN point, not to the US server.",
+             "ms": 10,
+             "label": "طلب",
+             "label_en": "request"
+            },
+            {
+             "hl": [
+              1,
+              2
+             ],
+             "text": "أول طلب: النسخة مش موجودة على الـ Edge (Cache miss)، فبيسأل السيرفر الأصلي. ده الجزء البطيء.",
+             "text_en": "First request: the copy is not on the Edge (Cache miss), so it asks the origin server. This is the slow part.",
+             "ms": 280,
+             "badge": "Cache miss",
+             "badge_en": "Cache miss",
+             "tone": "warn",
+             "badge_at": 1,
+             "label": "miss",
+             "label_en": "miss"
+            },
+            {
+             "hl": [
+              2,
+              1,
+              0
+             ],
+             "text": "السيرفر الأصلي بيرد، والـ Edge بيحفظ نسخة منها (مع TTL) وبيبعتها للمستخدم.",
+             "text_en": "The origin replies, and the Edge stores a copy (with a TTL) and sends it to the user.",
+             "ms": 320,
+             "badge": "حفظ نسخة",
+             "badge_en": "Copy stored",
+             "tone": "good",
+             "badge_at": 1
+            },
+            {
+             "hl": [
+              0,
+              1
+             ],
+             "text": "المستخدم اللي بعده في نفس المنطقة بياخد الرد من الـ Edge على طول: Cache hit، ومن غير ما نلمس السيرفر الأصلي.",
+             "text_en": "The next user in the same region gets the reply straight from the Edge: a Cache hit, without touching the origin.",
+             "ms": 20,
+             "badge": "Cache hit",
+             "badge_en": "Cache hit",
+             "tone": "good",
+             "badge_at": 1
+            }
+           ]
+          },
+          {
+           "type": "quiz",
+           "q": "إيه اللي بيخلّي الطلب التاني أسرع بكتير؟",
+           "q_en": "What makes the second request so much faster?",
+           "opts": [
+            "السيرفر الأصلي بقى أقوى",
+            "النسخة موجودة على الـ Edge القريب (Cache hit)",
+            "الصورة اتضغطت"
+           ],
+           "opts_en": [
+            "The origin server got stronger",
+            "The copy is on the nearby Edge (Cache hit)",
+            "The image was compressed"
+           ],
+           "ans": 1,
+           "why": "الـ Edge رد من نسخة محفوظة قريبة من المستخدم.",
+           "why_en": "The Edge answered from a stored copy close to the user."
+          }
+         ]
         }
        ]
       }

@@ -74,7 +74,7 @@
     },
     short: { note: 'شرح', phrase: 'عبارة', dialog: 'حوار', diagram: 'رسم', code: 'كود', quiz: 'سؤال', build: 'تركيب', summary: 'ملخص' },
     railCount: 'خطوة {i} من {n}',
-    hud: { step: 'الخطوة', progress: 'التقدّم', motion: 'الحركة', hop: 'قفزة', exercises: 'تمارين', status: 'الحالة', done: 'خلصت', paused: 'موقوف', running: 'جاري' },
+    hud: { step: 'الخطوة', progress: 'التقدّم', motion: 'الحركة', time: 'الزمن', hop: 'قفزة', exercises: 'تمارين', status: 'الحالة', done: 'خلصت', paused: 'موقوف', running: 'جاري' },
     you: 'أنت',
     phraseKicker: 'عبارة',
     listen: 'اسمع النطق',
@@ -197,6 +197,7 @@
       if (L.scene && st.type === 'diagram') {
         const inf = L.scene.info();
         cells.push([T.hud.motion, `${Math.max(0, (inf.hl || []).length - 1)} ${T.hud.hop}`, '', 'bolt']);
+        if (inf.ms != null) cells.push([T.hud.time, `${inf.ms} ms`, inf.ms <= 50 ? 'good' : 'warn', 'clock']);
       }
       if (exercises) cells.push([T.hud.exercises, `${doneEx} / ${exercises}`, doneEx === exercises ? 'good' : doneEx ? 'warn' : '', 'check']);
       cells.push([T.hud.status, finished ? T.hud.done : L.paused ? T.hud.paused : T.hud.running, finished ? 'good' : L.paused ? 'warn' : '', 'clock']);

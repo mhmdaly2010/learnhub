@@ -99,6 +99,8 @@ def _validate_step(st, w, errors):
                 if not isinstance(f, dict) or not f.get("text") or not isinstance(f.get("hl"), list) \
                         or not all(isinstance(i, int) and 0 <= i < len(nodes) for i in f["hl"]):
                     errors.append(f"{w} / frame #{fi}: «text» مطلوب و«hl» أرقام عناصر من 0 إلى {len(nodes) - 1}")
+                elif f.get("ms") is not None and (not isinstance(f["ms"], int) or isinstance(f["ms"], bool) or f["ms"] < 0):
+                    errors.append(f"{w} / frame #{fi}: «ms» لازم رقم صحيح موجب (مللي ثانية)")
     elif t == "code":
         _req(st, "code", w, errors)
     elif t == "quiz":
@@ -394,6 +396,11 @@ def _make_step(lesson, order, st):
                 text_en=f.get("text_en", ""),
                 label=str(f.get("label") or "")[:60],
                 label_en=str(f.get("label_en") or "")[:60],
+                ms=f.get("ms"),
+                badge=str(f.get("badge") or "")[:40],
+                badge_en=str(f.get("badge_en") or "")[:40],
+                badge_node=(f["badge_at"] + 1) if isinstance(f.get("badge_at"), int) and 0 <= f["badge_at"] < len(st["nodes"]) else None,
+                badge_tone=f.get("tone") if f.get("tone") in ("good", "warn", "bad") else "",
             )
 
 
