@@ -1,67 +1,104 @@
 <aside class="sidebar" aria-label="{{ ui.sidebar_label }}" id="sidebar">
   <nav class="drawer-nav" aria-label="{{ ui.nav_label }}">
-    <a class="nav__item is-active" href="{% url 'home' %}"><svg class="i" width="16" height="16"><use href="#i-book"/></svg>{{ ui.nav_learn }}</a>
-    <button class="nav__item" type="button" data-soon="{{ ui.nav_exercises }}"><svg class="i" width="16" height="16"><use href="#i-gear"/></svg>{{ ui.nav_exercises }}</button>
-    <button class="nav__item" type="button" data-soon="{{ ui.nav_design }}"><svg class="i" width="16" height="16"><use href="#i-window"/></svg>{{ ui.nav_design }}</button>
-    <button class="nav__item" type="button" data-soon="{{ ui.nav_summaries }}"><svg class="i" width="16" height="16"><use href="#i-grid"/></svg>{{ ui.nav_summaries }}</button>
+    <a class="nav__item is-active" href="{% url 'home' %}"><svg class="i" width="16" height="16">
+        <use href="#i-book" />
+      </svg>{{ ui.nav_learn }}</a>
+    <button class="nav__item" type="button" data-soon="{{ ui.nav_exercises }}"><svg class="i" width="16" height="16">
+        <use href="#i-gear" />
+      </svg>{{ ui.nav_exercises }}</button>
+    <button class="nav__item" type="button" data-soon="{{ ui.nav_design }}"><svg class="i" width="16" height="16">
+        <use href="#i-window" />
+      </svg>{{ ui.nav_design }}</button>
+    <button class="nav__item" type="button" data-soon="{{ ui.nav_summaries }}"><svg class="i" width="16" height="16">
+        <use href="#i-grid" />
+      </svg>{{ ui.nav_summaries }}</button>
   </nav>
 
   <div class="tree-root">
-    <svg class="i" width="19" height="19" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"><use href="#i-folder"/></svg>
+    <svg class="i" width="19" height="19" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor"
+      stroke-width="1.2" stroke-linejoin="round">
+      <use href="#i-folder" />
+    </svg>
     <span>{{ ui.tree_title }}</span>
     <span class="tree-root__meta">{{ tree.total }} {{ ui.lesson_unit }}</span>
-    <button class="drawer-close" type="button" data-drawer-close aria-label="{{ ui.close_label }}"><svg class="i" width="14" height="14"><use href="#i-x"/></svg></button>
+    <button class="drawer-close" type="button" data-drawer-close aria-label="{{ ui.close_label }}"><svg class="i"
+        width="14" height="14">
+        <use href="#i-x" />
+      </svg></button>
   </div>
 
   <div class="course" id="course-tree">
     {% for s in tree.sections %}
     <div class="mod mod--section {% if s.open %}is-open{% endif %}">
       <button class="mod__head" type="button" aria-expanded="{{ s.open|yesno:'true,false' }}" data-keys="{{ s.keys }}">
-        <svg class="i mod__chev" width="14" height="14"><use href="#i-chev-right"/></svg>
-        <svg class="folder folder--{{ s.folder }}" width="22" height="22" viewBox="0 0 24 24"><use href="#i-folder"/></svg>
+        <svg class="i mod__chev" width="14" height="14">
+          <use href="#i-chev-right" />
+        </svg>
+        <svg class="folder folder--{{ s.folder }}" width="22" height="22" viewBox="0 0 24 24">
+          <use href="#i-folder" />
+        </svg>
         <span class="mod__title">{{ forloop.counter|stringformat:"02d" }}. {{ s.name }}</span>
         <span class="mod__count"><b class="done-n">0</b>/{{ s.count }}</span>
       </button>
-      <div class="mod__body"><div class="mod__clip">
-        <div class="mod__children">
-          {% for c in s.courses %}
-          <div class="mod mod--course {% if c.open %}is-open{% endif %}">
-            <button class="mod__head" type="button" aria-expanded="{{ c.open|yesno:'true,false' }}" data-keys="{{ c.keys }}">
-              <svg class="i mod__chev" width="13" height="13"><use href="#i-chev-right"/></svg>
-              <svg class="i mod__ico" width="15" height="15"><use href="#i-book"/></svg>
-              <span class="mod__title">{{ c.name }}</span>
-              <span class="mod__count"><b class="done-n">0</b>/{{ c.count }}</span>
-            </button>
-            <div class="mod__body"><div class="mod__clip">
-              <div class="mod__children">
-                {% for u in c.units %}
-                <div class="mod mod--unit {% if u.open %}is-open{% endif %}">
-                  <button class="mod__head" type="button" aria-expanded="{{ u.open|yesno:'true,false' }}" data-keys="{{ u.keys }}">
-                    <svg class="i mod__chev" width="12" height="12"><use href="#i-chev-right"/></svg>
-                    <svg class="i mod__ico" width="14" height="14"><use href="#i-list"/></svg>
-                    <span class="mod__title">{{ u.title }}</span>
-                    <span class="mod__count"><b class="done-n">0</b>/{{ u.count }}</span>
-                  </button>
-                  <div class="mod__body"><div class="mod__clip">
-                    <ul class="mod__lessons">
-                      {% for l in u.lessons %}
-                      <li class="lesson {% if l.key == tree.active_key %}is-current{% endif %}" data-key="{{ l.key }}">
-                        <a href="{{ l.url }}" title="{{ l.title }}">
-                          <span class="lesson__markbox"><svg class="i lesson__mark" width="16" height="16"><use href="#i-file"/></svg></span>
-                          <span class="lesson__title">{{ l.title }}</span>
-                        </a>
-                      </li>
-                      {% endfor %}
-                    </ul>
-                  </div></div>
+      <div class="mod__body">
+        <div class="mod__clip">
+          <div class="mod__children">
+            {% for c in s.courses %}
+            <div class="mod mod--course {% if c.open %}is-open{% endif %}">
+              <button class="mod__head" type="button" aria-expanded="{{ c.open|yesno:'true,false' }}"
+                data-keys="{{ c.keys }}">
+                <svg class="i mod__chev" width="13" height="13">
+                  <use href="#i-chev-right" />
+                </svg>
+                <svg class="i mod__ico" width="15" height="15">
+                  <use href="#i-book" />
+                </svg>
+                <span class="mod__title">{{ c.name }}</span>
+                <span class="mod__count"><b class="done-n">0</b>/{{ c.count }}</span>
+              </button>
+              <div class="mod__body">
+                <div class="mod__clip">
+                  <div class="mod__children">
+                    {% for u in c.units %}
+                    <div class="mod mod--unit {% if u.open %}is-open{% endif %}">
+                      <button class="mod__head" type="button" aria-expanded="{{ u.open|yesno:'true,false' }}"
+                        data-keys="{{ u.keys }}">
+                        <svg class="i mod__chev" width="12" height="12">
+                          <use href="#i-chev-right" />
+                        </svg>
+                        <svg class="i mod__ico" width="14" height="14">
+                          <use href="#i-list" />
+                        </svg>
+                        <span class="mod__title">{{ u.title }}</span>
+                        <span class="mod__count"><b class="done-n">0</b>/{{ u.count }}</span>
+                      </button>
+                      <div class="mod__body">
+                        <div class="mod__clip">
+                          <ul class="mod__lessons">
+                            {% for l in u.lessons %}
+                            <li class="lesson {% if l.key == tree.active_key %}is-current{% endif %}"
+                              data-key="{{ l.key }}">
+                              <a href="{{ l.url }}" title="{{ l.title }}">
+                                <span class="lesson__markbox"><svg class="i lesson__mark" width="16" height="16">
+                                    <use href="#i-file" />
+                                  </svg></span>
+                                <span class="lesson__title">{{ l.title }}</span>
+                              </a>
+                            </li>
+                            {% endfor %}
+                          </ul>
+                        </div>
+                      </div>
+                    </div>
+                    {% endfor %}
+                  </div>
                 </div>
-                {% endfor %}
               </div>
-            </div></div>
+            </div>
+            {% endfor %}
           </div>
-          {% endfor %}
         </div>
-      </div></div>
+      </div>
     </div>
     {% empty %}
     <p class="muted-copy" style="padding:6px">{{ ui.no_content }}</p>
@@ -72,21 +109,34 @@
     <button class="progress__head" type="button" aria-expanded="false">
       <span class="eyebrow">{{ ui.progress_label }}</span>
       <span class="progress__pct" dir="ltr"><span id="done-total">0</span> / {{ tree.total }}</span>
-      <svg class="i progress__chev" width="14" height="14"><use href="#i-chev-right"/></svg>
+      <svg class="i progress__chev" width="14" height="14">
+        <use href="#i-chev-right" />
+      </svg>
     </button>
-    <div class="progress__body"><div class="progress__clip">
-      <div class="bar"><span id="progress-bar" style="width:0"></span></div>
-      <ul class="progress__list">
-        {% for s in tree.sections %}
-        <li data-keys="{{ s.keys }}"><span class="check"><svg class="i" width="11" height="11"><use href="#i-check"/></svg></span><span>{{ s.name }}</span><span class="progress__count" dir="ltr"><b class="done-n">0</b> / {{ s.count }}</span></li>
-        {% endfor %}
-      </ul>
-    </div></div>
+    <div class="progress__body">
+      <div class="progress__clip">
+        <div class="bar"><span id="progress-bar" style="width:0"></span></div>
+        <ul class="progress__list">
+          {% for s in tree.sections %}
+          <li data-keys="{{ s.keys }}"><span class="check"><svg class="i" width="11" height="11">
+                <use href="#i-check" />
+              </svg></span><span>{{ s.name }}</span><span class="progress__count" dir="ltr"><b class="done-n">0</b> / {{
+              s.count }}</span></li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
   </section>
 
   <div class="drawer-foot">
-    <a class="lang__btn" href="{% url 'set_lang' other_lang %}?next={{ request.get_full_path|urlencode }}"><svg class="i" width="15" height="15"><use href="#i-globe"/></svg>{{ ui.lang_switch_label }}</a>
-    <a class="credit" href="/admin/"><span class="credit__x"><svg class="i" width="15" height="15"><use href="#i-gear"/></svg></span><span class="credit__text"><small>{{ ui.admin_sub }}</small><b><span>{{ ui.admin_title }}</span></b></span></a>
+    <a class="lang__btn" href="{% url 'set_lang' other_lang %}?next={{ request.get_full_path|urlencode }}"><svg
+        class="i" width="15" height="15">
+        <use href="#i-globe" />
+      </svg>{{ ui.lang_switch_label }}</a>
+    <a class="credit" href="/admin/"><span class="credit__x"><svg class="i" width="15" height="15">
+          <use href="#i-gear" />
+        </svg></span><span class="credit__text"><small>{{ ui.admin_sub }}</small><b><span>{{ ui.admin_title
+            }}</span></b></span></a>
   </div>
 </aside>
 <div class="drawer-backdrop" data-drawer-close></div>

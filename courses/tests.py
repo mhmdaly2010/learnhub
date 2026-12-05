@@ -306,3 +306,143 @@ class ImportTests(TestCase):
             {"id": "l", "title": "t", "steps": [{"type": "quiz", "q": "?", "opts": ["a", "b"], "opts_en": ["A"], "ans": 0}]}]}]}]}]}
         with self.assertRaises(ImportErrorList):
             import_data(bad_opts)
+
+    def test_admin_multi_file_upload_and_cross_reference(self):
+        import json
+        from django.contrib.auth import get_user_model
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        get_user_model().objects.create_superuser("a", "a@a.com", "pw12345!x")
+        self.client.login(username="a", password="pw12345!x")
+
+        get_res = self.client.get("/admin/courses/section/import/")
+        self.assertContains(get_res, "multiple")
+        self.assertContains(get_res, "webkitdirectory")
+
+        f1 = SimpleUploadedFile("sec1.json", self.path.read_bytes())
+        f2_data = {
+            "sections": [
+                {
+                    "id": "web",
+                    "courses": [
+                        {
+                            "id": "css",
+                            "name": "CSS Basics",
+                            "units": [
+                                {
+                                    "title": "Layout",
+                                    "lessons": [
+                                        {
+                                            "id": "flexbox",
+                                            "title": "Flexbox",
+                                            "steps": [{"type": "note", "title": "Flex", "text": "Intro"}],
+                                        }
+                                    ],
+                                }
+                            ],
+                        }
+                    ],
+                }
+            ]
+        }
+        f2 = SimpleUploadedFile("sec2.json", json.dumps(f2_data).encode("utf-8"))
+
+        dry = self.client.post("/admin/courses/section/import/", {"file": [f1, f2], "dry_run": "1"})
+        self.assertEqual(dry.status_code, 200)
+        self.assertEqual(Section.objects.count(), 0)
+
+        f1.seek(0)
+        f2.seek(0)
+        r = self.client.post("/admin/courses/section/import/", {"file": [f1, f2], "import": "1"})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(Section.objects.count(), 1)
+        self.assertEqual(Course.objects.count(), 2)
+        self.assertTrue(Lesson.objects.filter(slug="request-response").exists())
+        self.assertTrue(Lesson.objects.filter(slug="flexbox").exists())
+
+    def test_admin_multi_file_atomic_rollback_on_error(self):
+        import json
+        from django.contrib.auth import get_user_model
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        get_user_model().objects.create_superuser("a", "a@a.com", "pw12345!x")
+        self.client.login(username="a", password="pw12345!x")
+
+        f1 = SimpleUploadedFile("good.json", self.path.read_bytes())
+        bad_data = {"sections": [{"id": "bad", "name": "Bad", "courses": [{"id": "c", "name": "C", "units": [
+            {"title": "U", "lessons": [{"id": "l", "title": "L", "steps": [{"type": "quiz", "q": "?", "opts": ["a", "b"], "ans": 9}]}]}
+        ]}]}]}
+        f2 = SimpleUploadedFile("broken.json", json.dumps(bad_data).encode("utf-8"))
+
+        r = self.client.post("/admin/courses/section/import/", {"file": [f1, f2], "import": "1"})
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "broken.json:")
+        self.assertEqual(Section.objects.count(), 0)
+
+        f1.seek(0)
+        f_bad_json = SimpleUploadedFile("syntax.json", b"{bad")
+        r2 = self.client.post("/admin/courses/section/import/", {"file": [f1, f_bad_json], "import": "1"})
+        self.assertEqual(r2.status_code, 200)
+        self.assertContains(r2, "syntax.json:")
+        self.assertEqual(Section.objects.count(), 0)
+
+    def test_cli_multi_file_import(self):
+        import json
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            p2 = Path(tmp) / "extra.json"
+            p2.write_text(json.dumps({
+                "sections": [{"id": "web", "courses": [{"id": "js", "name": "JS", "units": [{"title": "U1", "lessons": [
+                    {"id": "vars", "title": "Vars", "steps": [{"type": "note", "text": "let x = 1"}]}
+                ]}]}]}]
+            }), encoding="utf-8")
+            call_command("import_content", str(self.path), str(p2), verbosity=0)
+            self.assertTrue(Lesson.objects.filter(slug="request-response").exists())
+            self.assertTrue(Lesson.objects.filter(slug="vars").exists())
+
+    def test_admin_zip_multi_folder_upload(self):
+        import io
+        import json
+        import zipfile
+        from django.contrib.auth import get_user_model
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        get_user_model().objects.create_superuser("a", "a@a.com", "pw12345!x")
+        self.client.login(username="a", password="pw12345!x")
+
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as zf:
+            zf.writestr("folder_a/web.json", self.path.read_bytes())
+            zf.writestr("folder_b/nested/css.json", json.dumps({
+                "sections": [{"id": "web", "courses": [{"id": "css", "name": "CSS", "units": [{"title": "U1", "lessons": [
+                    {"id": "grid", "title": "CSS Grid", "steps": [{"type": "note", "text": "display: grid"}]}
+                ]}]}]}]
+            }))
+            zf.writestr("__MACOSX/folder_a/._web.json", b"ignored")
+
+        zfile = SimpleUploadedFile("folders.zip", buf.getvalue(), content_type="application/zip")
+        r = self.client.post("/admin/courses/section/import/", {"file": zfile, "import": "1"})
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(Lesson.objects.filter(slug="request-response").exists())
+        self.assertTrue(Lesson.objects.filter(slug="grid").exists())
+
+    def test_cli_directory_import(self):
+        import json
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "sub1").mkdir()
+            (root / "sub2").mkdir()
+            (root / "sub1" / "01_web.json").write_bytes(self.path.read_bytes())
+            (root / "sub2" / "02_css.json").write_text(json.dumps({
+                "sections": [{"id": "web", "courses": [{"id": "css", "name": "CSS", "units": [{"title": "U1", "lessons": [
+                    {"id": "grid", "title": "CSS Grid", "steps": [{"type": "note", "text": "display: grid"}]}
+                ]}]}]}]
+            }), encoding="utf-8")
+            call_command("import_content", str(root), verbosity=0)
+            self.assertTrue(Lesson.objects.filter(slug="request-response").exists())
+            self.assertTrue(Lesson.objects.filter(slug="grid").exists())

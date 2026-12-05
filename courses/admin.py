@@ -1,17 +1,84 @@
+import io
+import zipfile
+from pathlib import Path
+
 from django import forms
 from django.contrib import admin, messages
 from django.http import FileResponse
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
 
-from .importer import ImportErrorList, import_data, load_text, summary
+from .importer import ImportErrorList, import_data, import_many, load_text, summary
 
 from .models import Course, DiagramFrame, DialogLine, Lesson, Section, Step, Unit
 
 
+class MultipleFileInput(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class MultipleFileField(forms.FileField):
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("widget", MultipleFileInput(attrs={"multiple": True, "accept": ".json,application/json,.zip,application/zip"}))
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        single_file_clean = super().clean
+        if isinstance(data, (list, tuple)):
+            if not data:
+                return [single_file_clean(None, initial)]
+            return [single_file_clean(d, initial) for d in data]
+        return [single_file_clean(data, initial)]
+
+
 class ImportForm(forms.Form):
-    file = forms.FileField(label="ملف JSON")
+    file = MultipleFileField(label="ملفات أو مجلدات JSON (أو ملف ZIP)")
     update = forms.BooleanField(label="اكتب فوق الدروس/الكورسات الموجودة بنفس المعرّف (هيمسح تعديلاتك عليها)", required=False)
+
+
+def _extract_uploaded_json(files):
+    parsed = []
+    errors = []
+    multi_upload = len(files) > 1
+    for f in files:
+        name = getattr(f, "name", "file.json")
+        if name.lower().endswith(".zip"):
+            try:
+                with zipfile.ZipFile(io.BytesIO(f.read())) as zf:
+                    entries = sorted(
+                        info.filename
+                        for info in zf.infolist()
+                        if not info.is_dir()
+                        and info.filename.lower().endswith(".json")
+                        and not info.filename.startswith("__MACOSX/")
+                        and not Path(info.filename).name.startswith("._")
+                    )
+                    if not entries:
+                        errors.append(f"{name}: الأرشيف مفيش فيه ملفات JSON")
+                        continue
+                    for entry in entries:
+                        label = f"{name}/{entry}"
+                        try:
+                            data = load_text(zf.read(entry).decode("utf-8-sig"))
+                            parsed.append((label, data))
+                        except ImportErrorList as e:
+                            for err in e.errors:
+                                errors.append(f"{label}: {err}")
+                        except UnicodeDecodeError:
+                            errors.append(f"{label}: الملف لازم يكون بترميز UTF-8")
+            except zipfile.BadZipFile:
+                errors.append(f"{name}: ملف ZIP مش سليم")
+        else:
+            try:
+                data = load_text(f.read().decode("utf-8-sig"))
+                parsed.append((name, data))
+            except ImportErrorList as e:
+                for err in e.errors:
+                    errors.append(f"{name}: {err}" if multi_upload else err)
+            except UnicodeDecodeError:
+                msg = "الملف لازم يكون بترميز UTF-8"
+                errors.append(f"{name}: {msg}" if multi_upload else msg)
+    return parsed, errors
 
 
 class CourseInline(admin.TabularInline):
@@ -51,21 +118,26 @@ class SectionAdmin(admin.ModelAdmin):
         if request.method == "POST":
             form = ImportForm(request.POST, request.FILES)
             if form.is_valid():
-                try:
-                    data = load_text(form.cleaned_data["file"].read().decode("utf-8-sig"))
-                    dry = "dry_run" in request.POST
-                    n = import_data(data, update=form.cleaned_data["update"], dry_run=dry)
-                    msg = ("تجربة فقط (مفيش حاجة اتحفظت): " if dry else "تم الاستيراد: ") + summary(n)
-                    messages.success(request, msg)
-                    if not dry:
-                        return redirect("admin:courses_section_changelist")
-                except ImportErrorList as e:
-                    result = e.errors
-                except UnicodeDecodeError:
-                    result = ["الملف لازم يكون بترميز UTF-8"]
+                parsed, parse_errors = _extract_uploaded_json(form.cleaned_data["file"])
+                if parse_errors:
+                    result = parse_errors
+                else:
+                    try:
+                        dry = "dry_run" in request.POST
+                        n = import_many(parsed, update=form.cleaned_data["update"], dry_run=dry)
+                        count = len(parsed)
+                        if count > 1:
+                            prefix = f"تجربة فقط ({count} ملفات، مفيش حاجة اتحفظت): " if dry else f"تم الاستيراد ({count} ملفات): "
+                        else:
+                            prefix = "تجربة فقط (مفيش حاجة اتحفظت): " if dry else "تم الاستيراد: "
+                        messages.success(request, prefix + summary(n))
+                        if not dry:
+                            return redirect("admin:courses_section_changelist")
+                    except ImportErrorList as e:
+                        result = e.errors
         else:
             form = ImportForm()
-        ctx = dict(self.admin_site.each_context(request), title="استيراد محتوى من ملف", form=form, errors=result, opts=self.model._meta)
+        ctx = dict(self.admin_site.each_context(request), title="استيراد محتوى من ملفات أو مجلدات", form=form, errors=result, opts=self.model._meta)
         return render(request, "admin/courses/section/import.html", ctx)
 
 

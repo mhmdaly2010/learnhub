@@ -26,7 +26,7 @@ def _req(obj, key, where, errors, kind=str):
     return v
 
 
-def validate(data):
+def validate(data, known_sections=None, known_courses=None, reset=False):
     """يرجّع قايمة أخطاء بالعربي (فاضية = الملف سليم). مبيلمسش قاعدة البيانات."""
     errors = []
     if not isinstance(data, dict) or not isinstance(data.get("sections"), list) or not data["sections"]:
@@ -36,18 +36,25 @@ def validate(data):
         if not isinstance(s, dict):
             errors.append(f"{w}: لازم يكون كائن {{}}")
             continue
-        _req(s, "id", w, errors)
-        exists = Section.objects.filter(slug=s.get("id")).exists()
+        sec_id = _req(s, "id", w, errors)
+        exists = (not reset and Section.objects.filter(slug=sec_id).exists()) or (
+            known_sections is not None and sec_id in known_sections
+        )
         if not exists:
-            _req(s, "name", w, errors)
+            if _req(s, "name", w, errors) and sec_id and known_sections is not None:
+                known_sections.add(sec_id)
         for ci, c in enumerate(s.get("courses", []), 1):
             w2 = f"{w} / كورس #{ci}"
             if not isinstance(c, dict):
                 errors.append(f"{w2}: لازم يكون كائن {{}}")
                 continue
-            _req(c, "id", w2, errors)
-            if not Course.objects.filter(section__slug=s.get("id"), slug=c.get("id")).exists():
-                _req(c, "name", w2, errors)
+            c_id = _req(c, "id", w2, errors)
+            c_exists = (not reset and Course.objects.filter(section__slug=sec_id, slug=c_id).exists()) or (
+                known_courses is not None and (sec_id, c_id) in known_courses
+            )
+            if not c_exists:
+                if _req(c, "name", w2, errors) and sec_id and c_id and known_courses is not None:
+                    known_courses.add((sec_id, c_id))
             for ui, u in enumerate(c.get("units", []), 1):
                 w3 = f"{w2} / وحدة #{ui}"
                 _req(u, "title", w3, errors)
@@ -110,14 +117,7 @@ def _next_order(qs):
     return 0 if m is None else m + 1
 
 
-@transaction.atomic
-def import_data(data, update=False, reset=False, dry_run=False):
-    """يستورد. update=اكتب فوق الموجود، reset=امسح كل شيء الأول، dry_run=جرّب وارجع."""
-    errors = validate(data)
-    if errors:
-        raise ImportErrorList(errors)
-    if reset:
-        Section.objects.all().delete()
+def _apply_data(data, update=False):
     n = {"sections": 0, "courses": 0, "lessons": 0, "steps": 0, "skipped": 0}
     for si, s in enumerate(data["sections"]):
         sec = Section.objects.filter(slug=s["id"]).first()
@@ -186,9 +186,49 @@ def import_data(data, update=False, reset=False, dry_run=False):
                     for oi, st in enumerate(l.get("steps", [])):
                         _make_step(lesson, oi, st)
                         n["steps"] += 1
+    return n
+
+
+@transaction.atomic
+def import_data(data, update=False, reset=False, dry_run=False):
+    """يستورد. update=اكتب فوق الموجود، reset=امسح كل شيء الأول، dry_run=جرّب وارجع."""
+    errors = validate(data, reset=reset)
+    if errors:
+        raise ImportErrorList(errors)
+    if reset:
+        Section.objects.all().delete()
+    n = _apply_data(data, update=update)
     if dry_run:
         transaction.set_rollback(True)
     return n
+
+
+@transaction.atomic
+def import_many(items, update=False, reset=False, dry_run=False):
+    """يستورد أكتر من ملف/محتوى في عملية واحدة (كلهم ينجحوا أو كلهم يترفضوا)."""
+    items = list(items)
+    if not items:
+        raise ImportErrorList(["مفيش ملفات للاستيراد"])
+    known_sections = set()
+    known_courses = set()
+    all_errors = []
+    multi = len(items) > 1
+    for label, data in items:
+        errs = validate(data, known_sections=known_sections, known_courses=known_courses, reset=reset)
+        for e in errs:
+            all_errors.append(f"{label}: {e}" if multi else e)
+    if all_errors:
+        raise ImportErrorList(all_errors)
+    if reset:
+        Section.objects.all().delete()
+    total = {"sections": 0, "courses": 0, "lessons": 0, "steps": 0, "skipped": 0}
+    for _, data in items:
+        part = _apply_data(data, update=update)
+        for k in total:
+            total[k] += part[k]
+    if dry_run:
+        transaction.set_rollback(True)
+    return total
 
 
 def _make_step(lesson, order, st):

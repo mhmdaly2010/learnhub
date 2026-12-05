@@ -1,16 +1,188 @@
 {% extends "admin/base_site.html" %}
 {% block content %}
-<div id="content-main" style="max-width:760px">
-  <p>ارفع ملف JSON فيه قسم أو كورس أو دروس كاملة وهيتضافوا مرة واحدة. الموجود بالفعل بيتخطّى (تعديلاتك محفوظة) إلا لو علّمت «اكتب فوق».
+<div id="content-main" style="max-width:780px">
+  <p>ارفع ملفات <code>JSON</code> أو مجلدات كاملة (تقدر تضيف أكتر من مجلد أو ملف ورا بعض قبل ما تضغط استيراد)، أو ارفع ملف <code>ZIP</code> فيه كل الملفات.
+     الموجود بالفعل بيتخطّى (تعديلاتك محفوظة) إلا لو علّمت «اكتب فوق».
      <a href="{% url 'admin:courses_section_import_example' %}">نزّل ملف مثال جاهز</a> وعدّل عليه.</p>
   {% if errors %}
-  <div class="errornote" style="padding:10px"><b>في أخطاء في الملف، ومفيش حاجة اتحفظت:</b>
+  <div class="errornote" style="padding:10px"><b>في أخطاء في الملفات، ومفيش حاجة اتحفظت:</b>
     <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
   {% endif %}
-  <form method="post" enctype="multipart/form-data">{% csrf_token %}
-    {{ form.as_p }}
-    <input type="submit" name="dry_run" value="فحص فقط (من غير حفظ)">
-    <input type="submit" name="import" value="استيراد" class="default">
+  <form method="post" enctype="multipart/form-data" id="import-form">{% csrf_token %}
+    {{ form.non_field_errors }}
+    <div style="margin:14px 0">
+      {{ form.file.errors }}
+      <label for="{{ form.file.id_for_label }}" style="display:block;font-weight:600;margin-bottom:6px">{{ form.file.label }}:</label>
+      <div id="dropzone" style="border:2px dashed var(--border-color,#ccc);border-radius:8px;padding:16px;background:var(--darkened-bg,#f8f8f8)">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+          <button type="button" class="button" id="btn-add-files">+ إضافة ملفات (JSON / ZIP)</button>
+          <button type="button" class="button" id="btn-add-folder">+ إضافة مجلد (Folder)</button>
+          <button type="button" class="button" id="btn-clear-files" style="display:none">مسح الكل</button>
+          <span id="queue-count" style="font-size:12px;color:var(--body-quiet-color,#666)">اسحب ملفات أو مجلدات هنا، أو استخدم الأزرار لإضافة أكتر من مجلد</span>
+        </div>
+        <div id="native-file-wrap" style="margin-top:10px">
+          {{ form.file }}
+        </div>
+        <input type="file" id="pick-files" multiple accept=".json,application/json,.zip,application/zip" hidden>
+        <input type="file" id="pick-folder" webkitdirectory directory multiple hidden>
+        <ul id="file-queue" style="margin:10px 0 0;padding:0;list-style:none;max-height:220px;overflow:auto"></ul>
+      </div>
+    </div>
+    <p>
+      <label for="{{ form.update.id_for_label }}">{{ form.update }} {{ form.update.label }}</label>
+    </p>
+    <div class="submit-row" style="display:flex;gap:8px;justify-content:flex-start">
+      <input type="submit" name="dry_run" value="فحص فقط (من غير حفظ)">
+      <input type="submit" name="import" value="استيراد" class="default">
+    </div>
   </form>
 </div>
+
+<script>
+(function () {
+  const fileInput = document.getElementById('id_file');
+  const nativeWrap = document.getElementById('native-file-wrap');
+  const pickFiles = document.getElementById('pick-files');
+  const pickFolder = document.getElementById('pick-folder');
+  const btnFiles = document.getElementById('btn-add-files');
+  const btnFolder = document.getElementById('btn-add-folder');
+  const btnClear = document.getElementById('btn-clear-files');
+  const queueEl = document.getElementById('file-queue');
+  const countEl = document.getElementById('queue-count');
+  const dropzone = document.getElementById('dropzone');
+  if (!fileInput || typeof DataTransfer === 'undefined') return;
+
+  nativeWrap.style.display = 'none';
+  const queue = [];
+  const seen = new Set();
+
+  function fileKey(f) {
+    return (f.webkitRelativePath || f.name) + '|' + f.size + '|' + f.lastModified;
+  }
+
+  function sync() {
+    const dt = new DataTransfer();
+    queue.forEach((item) => dt.items.add(item.file));
+    fileInput.files = dt.files;
+
+    btnClear.style.display = queue.length ? '' : 'none';
+    countEl.textContent = queue.length
+      ? queue.length + ' ملف جاهز للاستيراد (تقدر تضيف مجلدات أو ملفات تانية)'
+      : 'اسحب ملفات أو مجلدات هنا، أو استخدم الأزرار لإضافة أكتر من مجلد';
+
+    queueEl.innerHTML = '';
+    queue.forEach((item, idx) => {
+      const li = document.createElement('li');
+      li.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 8px;border-top:1px solid var(--hairline-color,#e5e5e5);font-size:12px';
+      const label = document.createElement('span');
+      label.dir = 'ltr';
+      label.textContent = item.label;
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.textContent = '×';
+      rm.title = 'إزالة';
+      rm.style.cssText = 'background:none;border:0;cursor:pointer;font-size:16px;line-height:1;padding:0 4px;color:inherit';
+      rm.addEventListener('click', () => {
+        seen.delete(fileKey(item.file));
+        queue.splice(idx, 1);
+        sync();
+      });
+      li.appendChild(label);
+      li.appendChild(rm);
+      queueEl.appendChild(li);
+    });
+  }
+
+  function addFiles(list, onlyJson) {
+    const arr = Array.from(list || []);
+    arr.sort((a, b) => (a.webkitRelativePath || a.name).localeCompare(b.webkitRelativePath || b.name));
+    arr.forEach((f) => {
+      const low = f.name.toLowerCase();
+      if (f.name.startsWith('._')) return;
+      if (onlyJson ? !low.endsWith('.json') : !(low.endsWith('.json') || low.endsWith('.zip'))) return;
+      const k = fileKey(f);
+      if (seen.has(k)) return;
+      seen.add(k);
+      queue.push({ file: f, label: f.webkitRelativePath || f.name });
+    });
+    sync();
+  }
+
+  btnFiles.addEventListener('click', () => pickFiles.click());
+  btnFolder.addEventListener('click', () => pickFolder.click());
+  btnClear.addEventListener('click', () => {
+    queue.length = 0;
+    seen.clear();
+    sync();
+  });
+
+  pickFiles.addEventListener('change', () => { addFiles(pickFiles.files, false); pickFiles.value = ''; });
+  pickFolder.addEventListener('change', () => { addFiles(pickFolder.files, true); pickFolder.value = ''; });
+  fileInput.addEventListener('change', () => { addFiles(fileInput.files, false); });
+
+  function readAllEntries(reader) {
+    return new Promise((resolve) => {
+      const all = [];
+      function step() {
+        reader.readEntries((batch) => {
+          if (!batch.length) resolve(all);
+          else { all.push(...batch); step(); }
+        }, () => resolve(all));
+      }
+      step();
+    });
+  }
+
+  async function walkEntry(entry, prefix) {
+    if (entry.isFile) {
+      return new Promise((resolve) => {
+        entry.file((f) => resolve([{ file: f, label: prefix + f.name }]), () => resolve([]));
+      });
+    }
+    if (entry.isDirectory) {
+      const entries = await readAllEntries(entry.createReader());
+      const out = [];
+      for (const child of entries) {
+        out.push(...await walkEntry(child, prefix + entry.name + '/'));
+      }
+      return out;
+    }
+    return [];
+  }
+
+  dropzone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropzone.style.borderColor = 'var(--link-fg,#417690)';
+  });
+  dropzone.addEventListener('dragleave', () => {
+    dropzone.style.borderColor = 'var(--border-color,#ccc)';
+  });
+  dropzone.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    dropzone.style.borderColor = 'var(--border-color,#ccc)';
+    const items = Array.from((e.dataTransfer && e.dataTransfer.items) || []);
+    const hasEntry = items.length && typeof items[0].webkitGetAsEntry === 'function';
+    if (!hasEntry) {
+      addFiles(e.dataTransfer && e.dataTransfer.files, false);
+      return;
+    }
+    const collected = [];
+    for (const it of items) {
+      const entry = it.webkitGetAsEntry();
+      if (entry) collected.push(...await walkEntry(entry, ''));
+    }
+    collected.sort((a, b) => a.label.localeCompare(b.label));
+    collected.forEach((item) => {
+      const low = item.file.name.toLowerCase();
+      if (item.file.name.startsWith('._')) return;
+      if (!(low.endsWith('.json') || low.endsWith('.zip'))) return;
+      const k = item.label + '|' + item.file.size + '|' + item.file.lastModified;
+      if (seen.has(k)) return;
+      seen.add(k);
+      queue.push(item);
+    });
+    sync();
+  });
+})();
+</script>
 {% endblock %}
