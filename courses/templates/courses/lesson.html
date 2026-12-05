@@ -1,41 +1,41 @@
 {% extends "courses/base.html" %}
 {% load static %}
-{% block title %}{{ lesson.title }} · {{ course.name }}{% endblock %}
-{% block description %}{{ lesson.description|default:lesson.title }}{% endblock %}
+{% block title %}{{ lesson_title }} · {{ course_name }}{% endblock %}
+{% block description %}{{ lesson_desc|default:lesson_title }}{% endblock %}
 {% block shell %}
 <div class="body">
   {% include "courses/_tree.html" %}
 
   <main class="sheet" id="sheet">
     <header class="lesson-head">
-      <div class="crumb"><span class="crumb__sec">{{ section.name }}</span><span>/</span>درس {{ data.lesson.index }} من {{ data.lesson.of }}</div>
+      <div class="crumb"><span class="crumb__sec">{{ section_name }}</span><span>/</span>{{ ui.lesson_word }} {{ data.lesson.index }} {{ ui.of_word }} {{ data.lesson.of }}</div>
       <div class="lesson-head__row">
-        <h1 class="title">{{ lesson.title }}</h1>
+        <h1 class="title">{{ lesson_title }}</h1>
         <div class="tags">
-          <span class="tag tag--sand"><svg class="i" width="13" height="13"><use href="#i-clock"/></svg>{{ data.lesson.minutes }} دقيقة</span>
+          <span class="tag tag--sand"><svg class="i" width="13" height="13"><use href="#i-clock"/></svg>{{ data.lesson.minutes }} {{ ui.minutes_unit }}</span>
           <span class="tag tag--mint"><svg class="i" width="13" height="13"><use href="#i-signal"/></svg>{{ data.lesson.level }}</span>
-          <span class="tag tag--violet"><svg class="i" width="13" height="13"><use href="#i-list"/></svg>{{ data.steps|length }} خطوات</span>
+          <span class="tag tag--violet"><svg class="i" width="13" height="13"><use href="#i-list"/></svg>{{ data.steps|length }} {{ ui.steps_unit }}</span>
         </div>
       </div>
-      <p class="subtitle">{{ lesson.description }}</p>
+      <p class="subtitle">{{ lesson_desc }}</p>
     </header>
 
-    <section class="stage card" id="stage" aria-label="مسرح الدرس">
+    <section class="stage card" id="stage" aria-label="{{ ui.stage_label }}">
       <div class="stage__hud" id="stage-metrics"></div>
       <div class="stage__tools">
-        <button class="tool tool--fit" type="button" data-fit hidden><svg class="i" width="14" height="14"><use href="#i-fit"/></svg><span>ملاءمة</span></button>
-        <button class="tool" type="button" data-replay><svg class="i" width="14" height="14"><use href="#i-replay"/></svg><span>إعادة</span></button>
-        <button class="tool" type="button" data-pause id="pause-btn"><svg class="i" width="14" height="14"><use href="#i-pause"/></svg><span>إيقاف</span></button>
-        <button class="tool tool--expand" type="button" data-expand aria-label="ملء الشاشة"><svg class="i" width="14" height="14"><use href="#i-expand"/></svg></button>
+        <button class="tool tool--fit" type="button" data-fit hidden><svg class="i" width="14" height="14"><use href="#i-fit"/></svg><span>{{ ui.fit_label }}</span></button>
+        <button class="tool" type="button" data-replay><svg class="i" width="14" height="14"><use href="#i-replay"/></svg><span>{{ ui.replay_label }}</span></button>
+        <button class="tool" type="button" data-pause id="pause-btn"><svg class="i" width="14" height="14"><use href="#i-pause"/></svg><span>{{ ui.pause_label }}</span></button>
+        <button class="tool tool--expand" type="button" data-expand aria-label="{{ ui.expand_label }}"><svg class="i" width="14" height="14"><use href="#i-expand"/></svg></button>
       </div>
       <div class="stage__canvas" id="stage-canvas"></div>
       <div class="stage__legend" id="stage-legend">
-        <span><i class="lg"></i>طلب</span><span><i class="lg lg--res"></i>استجابة</span><span><i class="lg lg--ping"></i>العنصر النشط</span>
+        <span><i class="lg"></i>{{ ui.legend_req }}</span><span><i class="lg lg--res"></i>{{ ui.legend_res }}</span><span><i class="lg lg--ping"></i>{{ ui.legend_active }}</span>
       </div>
     </section>
 
-    <section class="timeline card" aria-label="خطوات الدرس" id="timeline">
-      <div class="timeline__head"><span class="eyebrow">في الدرس ده</span><span class="timeline__count" id="rail-count"></span></div>
+    <section class="timeline card" aria-label="{{ ui.timeline_label }}" id="timeline">
+      <div class="timeline__head"><span class="eyebrow">{{ ui.in_this_lesson }}</span><span class="timeline__count" id="rail-count"></span></div>
       <div class="timeline__track">
         <div class="timeline__rail"><span id="rail-fill"></span></div>
         <ol class="timeline__steps" id="rail-track"></ol>
@@ -43,11 +43,11 @@
     </section>
   </main>
 
-  <aside class="rail" aria-label="شرح الخطوة">
+  <aside class="rail" aria-label="{{ ui.guide_label }}">
     <section class="guide card" id="guide"></section>
     {% if learn %}
     <section class="goals card" id="goals">
-      <div class="eyebrow">هتتعلم</div>
+      <div class="eyebrow">{{ ui.you_will_learn }}</div>
       <ul>
         {% for item in learn %}<li data-step="{{ item.step }}"><span class="check"><svg class="i" width="11" height="11"><use href="#i-check"/></svg></span><span>{{ item.text }}</span></li>{% endfor %}
       </ul>
@@ -55,7 +55,7 @@
     {% endif %}
   </aside>
 </div>
-<noscript><div style="padding:20px;text-align:center">الدروس التفاعلية محتاجة JavaScript.</div></noscript>
+<noscript><div style="padding:20px;text-align:center">{{ ui.noscript_msg }}</div></noscript>
 {{ data|json_script:"lesson-data" }}
 {% endblock %}
 {% block scripts %}

@@ -76,8 +76,11 @@ def _validate_step(st, w, errors):
             errors.append(f"{w}: «lines» قايمة من [\"A\" أو \"B\", الجملة, الترجمة]")
     elif t == "diagram":
         nodes, frames = st.get("nodes"), st.get("frames")
+        nodes_en = st.get("nodes_en")
         if not isinstance(nodes, list) or len(nodes) < 2:
             errors.append(f"{w}: «nodes» لازم عنصرين على الأقل")
+        elif nodes_en and (not isinstance(nodes_en, list) or len(nodes_en) != len(nodes)):
+            errors.append(f"{w}: «nodes_en» لازم يكون بنفس عدد عناصر «nodes» ({len(nodes)})")
         elif not isinstance(frames, list) or not frames:
             errors.append(f"{w}: «frames» لازم خطوة واحدة على الأقل")
         else:
@@ -89,9 +92,12 @@ def _validate_step(st, w, errors):
         _req(st, "code", w, errors)
     elif t == "quiz":
         opts = st.get("opts")
+        opts_en = st.get("opts_en")
         _req(st, "q", w, errors)
         if not isinstance(opts, list) or len(opts) < 2:
             errors.append(f"{w}: «opts» خيارين على الأقل")
+        elif opts_en and (not isinstance(opts_en, list) or len(opts_en) != len(opts)):
+            errors.append(f"{w}: «opts_en» لازم يكون بنفس عدد عناصر «opts» ({len(opts)})")
         elif not isinstance(st.get("ans"), int) or not 0 <= st["ans"] < len(opts):
             errors.append(f"{w}: «ans» رقم الإجابة الصحيحة يبدأ من 0 (0 = الخيار الأول)")
     elif t == "build":
@@ -115,7 +121,13 @@ def import_data(data, update=False, reset=False, dry_run=False):
     n = {"sections": 0, "courses": 0, "lessons": 0, "steps": 0, "skipped": 0}
     for si, s in enumerate(data["sections"]):
         sec = Section.objects.filter(slug=s["id"]).first()
-        sdef = dict(name=s.get("name"), icon=s.get("icon", "📘"), description=s.get("desc", ""))
+        sdef = dict(
+            name=s.get("name"),
+            name_en=s.get("name_en"),
+            icon=s.get("icon", "📘"),
+            description=s.get("desc", ""),
+            description_en=s.get("desc_en"),
+        )
         if s.get("published") is not None:
             sdef["is_published"] = bool(s["published"])
         if sec is None:
@@ -123,17 +135,21 @@ def import_data(data, update=False, reset=False, dry_run=False):
             n["sections"] += 1
         elif update:
             sec.name = s.get("name") or sec.name
+            if "name_en" in s:
+                sec.name_en = s["name_en"]
             if "icon" in s:
                 sec.icon = s["icon"]
             if "desc" in s:
                 sec.description = s["desc"]
+            if "desc_en" in s:
+                sec.description_en = s["desc_en"]
             if "published" in s:
                 sec.is_published = bool(s["published"])
             sec.save()
         for c in s.get("courses", []):
             course = Course.objects.filter(section=sec, slug=c["id"]).first()
-            cdef = dict(name=c.get("name"), badge=c.get("badge"), color=c.get("color"), speech_lang=c.get("speech"),
-                        description=c.get("desc"), native_name=c.get("native"),
+            cdef = dict(name=c.get("name"), name_en=c.get("name_en"), badge=c.get("badge"), color=c.get("color"), speech_lang=c.get("speech"),
+                        description=c.get("desc"), description_en=c.get("desc_en"), native_name=c.get("native"),
                         coming_soon=bool(c["soon"]) if "soon" in c else None,
                         is_published=bool(c["published"]) if "published" in c else None)
             cdef = {k: v for k, v in cdef.items() if v is not None}
@@ -149,7 +165,10 @@ def import_data(data, update=False, reset=False, dry_run=False):
             for u in c.get("units", []):
                 unit = Unit.objects.filter(course=course, title=u["title"]).first()
                 if unit is None:
-                    unit = Unit.objects.create(course=course, title=u["title"], order=_next_order(course.units.all()))
+                    unit = Unit.objects.create(course=course, title=u["title"], title_en=u.get("title_en", ""), order=_next_order(course.units.all()))
+                elif update and "title_en" in u:
+                    unit.title_en = u["title_en"]
+                    unit.save()
                 for l in u.get("lessons", []):
                     lesson = Lesson.objects.filter(unit__course=course, slug=l["id"]).first()
                     if lesson and not update:
@@ -158,6 +177,7 @@ def import_data(data, update=False, reset=False, dry_run=False):
                     if lesson is None:
                         lesson = Lesson(unit=unit, order=_next_order(unit.lessons.all()), slug=l["id"])
                     lesson.unit, lesson.title, lesson.description = unit, l["title"], l.get("desc", "")
+                    lesson.title_en, lesson.description_en = l.get("title_en", ""), l.get("desc_en", "")
                     if "published" in l:
                         lesson.is_published = bool(l["published"])
                     lesson.save()
@@ -176,17 +196,23 @@ def _make_step(lesson, order, st):
     step = Step(lesson=lesson, order=order, type=t)
     if t == "note":
         step.title, step.text = st.get("title", ""), st.get("text", "")
+        step.title_en, step.text_en = st.get("title_en", ""), st.get("text_en", "")
     elif t == "phrase":
         step.target, step.pronunciation, step.meaning, step.text = st["t"], st.get("p", ""), st["a"], st.get("note") or ""
+        step.pronunciation_en, step.meaning_en, step.text_en = st.get("p_en", ""), st.get("a_en", ""), st.get("note_en") or ""
         step.dots = st.get("n")
     elif t == "code":
         step.title, step.code, step.output, step.text = st.get("title", ""), st["code"], st.get("out") or "", st.get("text") or ""
+        step.title_en, step.text_en = st.get("title_en", ""), st.get("text_en") or ""
     elif t == "quiz":
         step.question, step.options, step.correct_option, step.explanation = st["q"], "\n".join(st["opts"]), st["ans"] + 1, st.get("why", "")
+        step.question_en, step.options_en, step.explanation_en = st.get("q_en", ""), "\n".join(st.get("opts_en") or []), st.get("why_en", "")
     elif t == "build":
         step.build_prompt, step.build_answer, step.build_extra = st["prompt"], st["answer"], " ".join(st.get("extra", []))
+        step.build_prompt_en = st.get("prompt_en", "")
     elif t == "diagram":
         step.title, step.diagram_nodes = st.get("title", ""), "\n".join(st["nodes"])
+        step.title_en, step.diagram_nodes_en = st.get("title_en", ""), "\n".join(st.get("nodes_en") or [])
     step.chapter = st.get("chapter") if st.get("chapter") in ("problem", "idea", "technique", "solution", "review", "warn") else ""
     co = st.get("callout")
     if isinstance(co, str):
@@ -194,21 +220,51 @@ def _make_step(lesson, order, st):
     if isinstance(co, dict) and co.get("text"):
         step.callout = str(co["text"])
         step.callout_kind = co.get("kind") if co.get("kind") in ("insight", "tip", "warn", "next") else "insight"
+    co_en = st.get("callout_en")
+    if isinstance(co_en, dict):
+        co_en = co_en.get("text", "")
+    if co_en:
+        step.callout_en = str(co_en)
+    elif isinstance(co, dict) and co.get("text_en"):
+        step.callout_en = str(co["text_en"])
     ch = st.get("changes")
     if isinstance(ch, list):
         step.changes = "\n".join((c if isinstance(c, str) else f"{c[0]} {c[1]}") for c in ch if c)
+    ch_en = st.get("changes_en")
+    if isinstance(ch_en, list):
+        step.changes_en = "\n".join((c if isinstance(c, str) else f"{c[0]} {c[1]}") for c in ch_en if c)
     ms = st.get("metrics")
     if isinstance(ms, dict):
         ms = list(ms.items())
     if isinstance(ms, list):
         step.metrics = "\n".join(f"{m[0]} = {m[1]}" for m in ms if isinstance(m, (list, tuple)) and len(m) == 2)
+    ms_en = st.get("metrics_en")
+    if isinstance(ms_en, dict):
+        ms_en = list(ms_en.items())
+    if isinstance(ms_en, list):
+        step.metrics_en = "\n".join(f"{m[0]} = {m[1]}" for m in ms_en if isinstance(m, (list, tuple)) and len(m) == 2)
     step.save()
     if t == "dialog":
         for i, ln in enumerate(st["lines"]):
-            DialogLine.objects.create(step=step, order=i, speaker=ln[0], text=ln[1], translation=ln[2] if len(ln) > 2 else "")
+            DialogLine.objects.create(
+                step=step,
+                order=i,
+                speaker=ln[0],
+                text=ln[1],
+                translation=ln[2] if len(ln) > 2 else "",
+                translation_en=ln[3] if len(ln) > 3 else "",
+            )
     if t == "diagram":
         for i, f in enumerate(st["frames"]):
-            DiagramFrame.objects.create(step=step, order=i, highlight=",".join(str(x + 1) for x in f["hl"]), text=f["text"], label=str(f.get("label") or "")[:60])
+            DiagramFrame.objects.create(
+                step=step,
+                order=i,
+                highlight=",".join(str(x + 1) for x in f["hl"]),
+                text=f["text"],
+                text_en=f.get("text_en", ""),
+                label=str(f.get("label") or "")[:60],
+                label_en=str(f.get("label_en") or "")[:60],
+            )
 
 
 def load_text(text):

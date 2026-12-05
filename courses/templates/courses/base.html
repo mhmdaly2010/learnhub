@@ -1,11 +1,11 @@
 {% load static %}<!doctype html>
-<html lang="ar" dir="rtl" data-theme="light" data-layout="desktop">
+<html lang="{{ lang }}" dir="{{ dir }}" data-theme="light" data-layout="desktop">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4ebe0">
-<title>{% block title %}تعلّم تفاعلي{% endblock %}</title>
-<meta name="description" content="{% block description %}دروس تفاعلية بالعربي: كل فكرة رسم متحرك تمشي فيه خطوة بخطوة.{% endblock %}">
+<title>{% block title %}{{ ui.title_default }}{% endblock %}</title>
+<meta name="description" content="{% block description %}{{ ui.meta_desc }}{% endblock %}">
 <script>
 (function(){try{var t=new URLSearchParams(location.search).get('theme')||localStorage.getItem('ls-theme')||'light';
 document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light');
@@ -21,51 +21,52 @@ var w=innerWidth;document.documentElement.setAttribute('data-layout',w>=1180?'de
 {% include "courses/_icons.html" %}
 <div class="window">
 <header class="topbar">
-  <button class="menu-btn" type="button" data-drawer-open aria-label="القايمة"><svg class="i" width="18" height="18"><use href="#i-menu"/></svg></button>
-  <a class="brand" href="{% url 'home' %}" aria-label="الصفحة الرئيسية">
+  <button class="menu-btn" type="button" data-drawer-open aria-label="{{ ui.menu_label }}"><svg class="i" width="18" height="18"><use href="#i-menu"/></svg></button>
+  <a class="brand" href="{% url 'home' %}" aria-label="{{ ui.home_label }}">
     <svg class="logo" width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
       <path d="M16 10.6V15.4M8.2 19.4V15.4H23.8V18.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
       <rect x="9" y="2.4" width="14" height="8.6" rx="2.6" fill="#cfe3b2" stroke="currentColor" stroke-width="2"/>
       <rect x="2" y="19.4" width="12.4" height="9" rx="2.6" fill="#a9c5e8" stroke="currentColor" stroke-width="2"/>
       <rect x="17.6" y="19.4" width="12.4" height="9" rx="2.6" fill="#cbbae6" stroke="currentColor" stroke-width="2"/>
     </svg>
-    <span class="brand__name">تعلّم <span>تفاعلي</span></span>
+    <span class="brand__name">{{ ui.brand_1 }} <span>{{ ui.brand_2 }}</span></span>
   </a>
 
-  <nav class="nav" aria-label="التنقّل">
-    <a class="nav__item is-active" href="{% url 'home' %}"><svg class="i" width="16" height="16"><use href="#i-book"/></svg>التعلّم</a>
-    <button class="nav__item" type="button" data-soon="التمارين"><svg class="i" width="16" height="16"><use href="#i-gear"/></svg>التمارين</button>
-    <button class="nav__item" type="button" data-soon="معمل التصميم"><svg class="i" width="16" height="16"><use href="#i-window"/></svg>معمل التصميم</button>
-    <button class="nav__item" type="button" data-soon="الملخصات"><svg class="i" width="16" height="16"><use href="#i-grid"/></svg>الملخصات</button>
+  <nav class="nav" aria-label="{{ ui.nav_label }}">
+    <a class="nav__item is-active" href="{% url 'home' %}"><svg class="i" width="16" height="16"><use href="#i-book"/></svg>{{ ui.nav_learn }}</a>
+    <button class="nav__item" type="button" data-soon="{{ ui.nav_exercises }}"><svg class="i" width="16" height="16"><use href="#i-gear"/></svg>{{ ui.nav_exercises }}</button>
+    <button class="nav__item" type="button" data-soon="{{ ui.nav_design }}"><svg class="i" width="16" height="16"><use href="#i-window"/></svg>{{ ui.nav_design }}</button>
+    <button class="nav__item" type="button" data-soon="{{ ui.nav_summaries }}"><svg class="i" width="16" height="16"><use href="#i-grid"/></svg>{{ ui.nav_summaries }}</button>
   </nav>
 
-  <button class="search" type="button" data-search-open aria-label="بحث">
+  <button class="search" type="button" data-search-open aria-label="{{ ui.search_label }}">
     <svg class="i" width="15" height="15"><use href="#i-search"/></svg>
-    <span class="search__hint">ابحث عن درس أو فكرة…</span>
+    <span class="search__hint">{{ ui.search_hint }}</span>
     <kbd dir="ltr">Ctrl K</kbd>
   </button>
 
   <div class="lang">
     <button class="lang__btn" id="lang-btn" type="button" aria-haspopup="true" aria-expanded="false">
-      <svg class="i" width="15" height="15"><use href="#i-globe"/></svg><span class="lang__code">AR</span>
+      <svg class="i" width="15" height="15"><use href="#i-globe"/></svg><span class="lang__code">{{ lang|upper }}</span>
       <svg class="i lang__chev" width="12" height="12"><use href="#i-chev-down"/></svg>
     </button>
     <div class="lang__menu" id="lang-menu" role="menu" aria-hidden="true">
-      <div class="lang__head">لغة الواجهة</div>
+      <div class="lang__head">{{ ui.lang_head }}</div>
       <div class="lang__grid">
-        <button class="lang__item is-on" type="button" role="menuitem"><span class="lang__tile">AR</span><span class="lang__names"><b>العربية</b><span>Arabic</span></span></button>
-        {% for code, nm, en in langs %}<button class="lang__item" type="button" role="menuitem" data-soon="واجهة {{ nm }}"><span class="lang__tile">{{ code }}</span><span class="lang__names"><b>{{ nm }}</b><span>{{ en }}</span></span></button>{% endfor %}
+        <a class="lang__item {% if lang == 'ar' %}is-on{% endif %}" href="{% url 'set_lang' 'ar' %}?next={{ request.get_full_path|urlencode }}" role="menuitem"><span class="lang__tile">AR</span><span class="lang__names"><b>العربية</b><span>Arabic</span></span></a>
+        <a class="lang__item {% if lang == 'en' %}is-on{% endif %}" href="{% url 'set_lang' 'en' %}?next={{ request.get_full_path|urlencode }}" role="menuitem"><span class="lang__tile">EN</span><span class="lang__names"><b>English</b><span>الإنجليزية</span></span></a>
+        {% for code, nm, en in langs %}<button class="lang__item" type="button" role="menuitem" data-soon="{{ ui.soon_prefix }} {{ nm }}"><span class="lang__tile">{{ code }}</span><span class="lang__names"><b>{{ nm }}</b><span>{{ en }}</span></span></button>{% endfor %}
       </div>
     </div>
   </div>
 
-  <button class="theme-btn" type="button" data-theme-toggle aria-label="تبديل الوضع الليلي">
+  <button class="theme-btn" type="button" data-theme-toggle aria-label="{{ ui.theme_toggle }}">
     <svg class="i i-moon" width="17" height="17"><use href="#i-moon"/></svg><svg class="i i-sun" width="17" height="17"><use href="#i-sun"/></svg>
   </button>
 
-  <a class="credit" href="/admin/" title="لوحة التحكم">
+  <a class="credit" href="/admin/" title="{{ ui.admin_title }}">
     <span class="credit__x"><svg class="i" width="15" height="15"><use href="#i-gear"/></svg></span>
-    <span class="credit__text"><small>إدارة المحتوى</small><b><span>لوحة التحكم</span></b></span>
+    <span class="credit__text"><small>{{ ui.admin_sub }}</small><b><span>{{ ui.admin_title }}</span></b></span>
   </a>
 </header>
 
@@ -74,22 +75,23 @@ var w=innerWidth;document.documentElement.setAttribute('data-layout',w>=1180?'de
 
 <div class="sx" id="sx" hidden>
   <div class="sx__backdrop" data-search-close></div>
-  <div class="sx__dialog" role="dialog" aria-modal="true" aria-label="بحث">
+  <div class="sx__dialog" role="dialog" aria-modal="true" aria-label="{{ ui.search_label }}">
     <div class="sx__bar">
       <svg class="i sx__glass" width="18" height="18"><use href="#i-search"/></svg>
-      <input class="sx__input" id="sx-input" type="search" placeholder="ابحث عن دروس وأفكار…" autocomplete="off" spellcheck="false">
-      <button class="sx__clear" type="button" id="sx-clear" hidden>مسح</button>
+      <input class="sx__input" id="sx-input" type="search" placeholder="{{ ui.search_placeholder }}" autocomplete="off" spellcheck="false">
+      <button class="sx__clear" type="button" id="sx-clear" hidden>{{ ui.search_clear }}</button>
       <button class="sx__esc" type="button" data-search-close dir="ltr">Esc</button>
     </div>
     <div class="sx__list" id="sx-list" role="listbox"></div>
     <div class="sx__foot">
-      <span><kbd dir="ltr">↑</kbd><kbd dir="ltr">↓</kbd>تنقّل</span><span><kbd dir="ltr">↵</kbd>افتح</span><span><kbd dir="ltr">Esc</kbd>اقفل</span>
+      <span><kbd dir="ltr">↑</kbd><kbd dir="ltr">↓</kbd>{{ ui.search_nav }}</span><span><kbd dir="ltr">↵</kbd>{{ ui.search_open }}</span><span><kbd dir="ltr">Esc</kbd>{{ ui.search_close }}</span>
       <span class="sx__count" id="sx-count"></span>
     </div>
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"><span class="toast__icon"><svg class="i" width="16" height="16"><use href="#i-sparkle"/></svg></span><span class="toast__text" id="toast-text"></span></div>
 
+{{ ui_js|json_script:"ui-i18n" }}
 <script src="{% static 'courses/progress.js' %}"></script>
 {% block scripts %}{% endblock %}
 </body>

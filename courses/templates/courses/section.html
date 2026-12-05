@@ -1,15 +1,15 @@
 {% extends "courses/base.html" %}
-{% block title %}{{ section.name }}{% endblock %}
+{% block title %}{{ section_name }}{% endblock %}
 {% block shell %}
 <div class="body">
   {% include "courses/_tree.html" %}
   <main class="sheet sheet--page">
     <div class="lesson-head">
-      <div class="crumb"><a href="{% url 'home' %}">الرئيسية</a><span>/</span><span>{{ section.name }}</span></div>
+      <div class="crumb"><a href="{% url 'home' %}">{{ ui.home_crumb }}</a><span>/</span><span>{{ section_name }}</span></div>
       <div class="lesson-head__row">
         <div class="grow">
-          <h1 class="title">{{ section.icon }} {{ section.name }}</h1>
-          <p class="subtitle">{{ section.description }}</p>
+          <h1 class="title">{{ section.icon }} {{ section_name }}</h1>
+          <p class="subtitle">{{ section_desc }}</p>
         </div>
       </div>
     </div>
@@ -19,16 +19,16 @@
         {% if c.coming_soon %}
         <div class="card cardlink" style="opacity:.6">
           <span class="ico" style="--c:{{ c.color }}">{{ c.badge|default:"•" }}</span>
-          <b>{{ c.name }}{% if c.native_name %} <small dir="ltr">· {{ c.native_name }}</small>{% endif %}</b>
-          <span class="d">{{ c.description }}</span>
-          <div class="meta-row"><span class="badge-soon">قريباً</span></div>
+          <b>{{ it.name }}{% if c.native_name %} <small dir="ltr">· {{ c.native_name }}</small>{% endif %}</b>
+          <span class="d">{{ it.desc }}</span>
+          <div class="meta-row"><span class="badge-soon">{{ ui.soon_badge }}</span></div>
         </div>
         {% else %}
         <a class="card cardlink" href="{{ c.get_absolute_url }}" data-keys="{{ it.keys }}">
           <span class="ico" style="--c:{{ c.color }}">{{ c.badge|default:"•" }}</span>
-          <b>{{ c.name }}{% if c.native_name %} <small dir="ltr">· {{ c.native_name }}</small>{% endif %}</b>
-          <span class="d">{{ c.description }}</span>
-          <div class="meta-row"><span>{{ it.count }} درس · <b class="done-n">0</b> مكتمل</span><span class="pct">0%</span></div>
+          <b>{{ it.name }}{% if c.native_name %} <small dir="ltr">· {{ c.native_name }}</small>{% endif %}</b>
+          <span class="d">{{ it.desc }}</span>
+          <div class="meta-row"><span>{{ it.count }} {{ ui.lesson_unit }} · <b class="done-n">0</b> {{ ui.done_label }}</span><span class="pct">0%</span></div>
           <div class="bar"><i></i></div>
         </a>
         {% endif %}

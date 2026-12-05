@@ -11,6 +11,16 @@
   const root = document.documentElement;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const i18nEl = $('ui-i18n');
+  const T = Object.assign({
+    soonSuffix: ' قريباً',
+    searchEmpty: 'مفيش نتايج لـ «{q}»',
+    searchTry: 'جرّب كلمة تانية، أو اختار من الأفكار دي:',
+    lessonsUnit: 'درس',
+    conceptsUnit: 'فكرة',
+    conceptChip: 'فكرة',
+    stepUnit: 'خطوة',
+  }, i18nEl ? JSON.parse(i18nEl.textContent || '{}') : {});
   const readStore = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } };
 
   /* ---------- التقدّم ---------- */
@@ -126,7 +136,7 @@
   }
   document.addEventListener('click', (e) => {
     const soon = e.target.closest('[data-soon]');
-    if (soon) { setLang(false); toast(soon.getAttribute('data-soon') + ' قريباً'); return; }
+    if (soon) { setLang(false); toast(soon.getAttribute('data-soon') + T.soonSuffix); return; }
     if (e.target.closest('#lang-btn')) { setLang(!langMenu.classList.contains('is-open')); return; }
     if (langMenu && langMenu.classList.contains('is-open') && !e.target.closest('#lang-menu')) setLang(false);
   });
@@ -168,10 +178,10 @@
     const secOrder = [], groups = {};
     let n = 0, lessonsN = 0, conceptsN = 0;
     index.forEach((l) => {
-      const hit = !q || norm(l.title).includes(q) || norm(l.desc).includes(q) || norm(l.section).includes(q);
+      const hit = !q || norm(l.title).includes(q) || norm(l.desc).includes(q) || norm(l.section).includes(q) || (l.alt && norm(l.alt).includes(q));
       const rows = [];
       if (hit) rows.push({ kind: 'lesson', l });
-      if (q) l.concepts.forEach((c) => { if (norm(c.t).includes(q) || norm(c.x).includes(q)) rows.push({ kind: 'concept', l, c }); });
+      if (q) l.concepts.forEach((c) => { if (norm(c.t).includes(q) || norm(c.x).includes(q) || (c.alt && norm(c.alt).includes(q))) rows.push({ kind: 'concept', l, c }); });
       rows.forEach((r) => {
         if (!groups[l.section]) { groups[l.section] = []; secOrder.push(l.section); }
         groups[l.section].push(r); n++;
@@ -180,7 +190,7 @@
     });
     items = [];
     if (!n) {
-      list.innerHTML = `<div class="sx__empty"><div class="sx__empty-title">مفيش نتايج لـ «${esc(raw)}»</div><p>جرّب كلمة تانية، أو اختار من الأفكار دي:</p>
+      list.innerHTML = `<div class="sx__empty"><div class="sx__empty-title">${T.searchEmpty.replace('{q}', esc(raw))}</div><p>${esc(T.searchTry)}</p>
         <div class="sx__chips">${['Load Balancer', 'Cache', 'HTTP', 'Python', 'Agent'].map((s) => `<button type="button" data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`;
       countEl.textContent = '';
       return;
@@ -198,18 +208,18 @@
           html += `<a class="sx__item${k === sel ? ' is-sel' : ''}" href="${esc(url)}" data-i="${k}">
             <span class="sx__icon"><svg class="folder folder--${f}" width="18" height="18" viewBox="0 0 24 24"><use href="#i-folder"/></svg></span>
             <span class="sx__main"><span class="sx__title">${mark(l.title, q)}<span class="sx__meta">${esc(l.course)}</span></span><span class="sx__text">${mark(l.desc, q)}</span></span>
-            <span class="sx__side">${done ? '<span class="sx__done">✓</span>' : ''}<span class="sx__steps">${l.steps} خطوة</span><kbd class="sx__enter" dir="ltr">↵</kbd></span></a>`;
+            <span class="sx__side">${done ? '<span class="sx__done">✓</span>' : ''}<span class="sx__steps">${l.steps} ${esc(T.stepUnit)}</span><kbd class="sx__enter" dir="ltr">↵</kbd></span></a>`;
         } else {
           html += `<a class="sx__item${k === sel ? ' is-sel' : ''}" href="${esc(url)}" data-i="${k}">
             <span class="sx__icon sx__icon--concept"><svg class="i" width="16" height="16"><use href="#i-bulb"/></svg></span>
             <span class="sx__main"><span class="sx__title">${mark(r.c.t, q)}<span class="sx__meta">${esc(l.title)}</span></span><span class="sx__text">${mark(r.c.x, q)}</span></span>
-            <span class="sx__side"><span class="sx__chip">فكرة</span><kbd class="sx__enter" dir="ltr">↵</kbd></span></a>`;
+            <span class="sx__side"><span class="sx__chip">${esc(T.conceptChip)}</span><kbd class="sx__enter" dir="ltr">↵</kbd></span></a>`;
         }
       });
     });
     list.innerHTML = html;
     if (sel >= items.length) sel = 0;
-    countEl.textContent = `${lessonsN} درس${conceptsN ? ' · ' + conceptsN + ' فكرة' : ''}`;
+    countEl.textContent = `${lessonsN} ${T.lessonsUnit}${conceptsN ? ' · ' + conceptsN + ' ' + T.conceptsUnit : ''}`;
     paintSel(false);
   }
   function paintSel(scroll) {

@@ -4,33 +4,43 @@
   {
    "id": "sd",
    "name": "تصميم الأنظمة",
+   "name_en": "System Design",
    "icon": "🧩",
    "desc": "رسومات متحركة تشرح إزاي الأنظمة الكبيرة بتشتغل.",
+   "desc_en": "Animated diagrams explaining how large-scale systems work.",
    "courses": [
     {
      "id": "sd",
      "name": "أساسيات تصميم الأنظمة",
+     "name_en": "System Design Fundamentals",
      "badge": "SD",
      "color": "#0f766e",
      "desc": "إزاي بتتبني أنظمة بتخدم ملايين المستخدمين: رسومات تمشي فيها خطوة خطوة.",
+     "desc_en": "How systems serving millions of users are built: step-by-step interactive diagrams.",
      "units": [
       {
        "id": "scale",
        "title": "الوحدة ١: التوسّع",
+       "title_en": "Unit 1: Scaling",
        "lessons": [
         {
          "id": "load-balancer",
          "title": "الـ Load Balancer",
+         "title_en": "Load Balancer",
          "desc": "إزاي نوزّع الطلبات على أكتر من سيرفر.",
+         "desc_en": "How to distribute requests across multiple servers.",
          "steps": [
           {
            "type": "note",
            "title": "المشكلة",
-           "text": "سيرفر واحد بيخدم كل المستخدمين له حد: لو الطلبات زادت يبطأ أو يقع. الحل الأول: نشغّل أكتر من سيرفر، ونحط قدامهم حاجة اسمها Load Balancer توزّع الطلبات بينهم."
+           "title_en": "The Problem",
+           "text": "سيرفر واحد بيخدم كل المستخدمين له حد: لو الطلبات زادت يبطأ أو يقع. الحل الأول: نشغّل أكتر من سيرفر، ونحط قدامهم حاجة اسمها Load Balancer توزّع الطلبات بينهم.",
+           "text_en": "A single server handling all users has a limit: if traffic grows, it slows down or crashes. First solution: run multiple servers and put a Load Balancer in front of them to distribute requests."
           },
           {
            "type": "diagram",
            "title": "رحلة الطلب مع الـ Load Balancer",
+           "title_en": "Request Journey with a Load Balancer",
            "nodes": [
             "المستخدم",
             "Load Balancer",
@@ -38,26 +48,36 @@
             "سيرفر ٢",
             "سيرفر ٣"
            ],
+           "nodes_en": [
+            "User",
+            "Load Balancer",
+            "Server 1",
+            "Server 2",
+            "Server 3"
+           ],
            "frames": [
             {
              "hl": [
               0
              ],
-             "text": "المستخدم بيبعت طلب لعنوان واحد بس، ومش بيعرف إن في أكتر من سيرفر."
+             "text": "المستخدم بيبعت طلب لعنوان واحد بس، ومش بيعرف إن في أكتر من سيرفر.",
+             "text_en": "The user sends a request to a single address without knowing there are multiple servers."
             },
             {
              "hl": [
               0,
               1
              ],
-             "text": "الطلب بيوصل للـ Load Balancer الأول."
+             "text": "الطلب بيوصل للـ Load Balancer الأول.",
+             "text_en": "The request arrives at the Load Balancer first."
             },
             {
              "hl": [
               1,
               2
              ],
-             "text": "الـ Load Balancer بيختار سيرفر. بطريقة Round Robin: الطلب الأول للسيرفر ١، التاني للسيرفر ٢، التالت للسيرفر ٣، وبعدين نرجع للأول."
+             "text": "الـ Load Balancer بيختار سيرفر. بطريقة Round Robin: الطلب الأول للسيرفر ١، التاني للسيرفر ٢، التالت للسيرفر ٣، وبعدين نرجع للأول.",
+             "text_en": "The Load Balancer picks a server. Using Round Robin: request 1 goes to Server 1, request 2 to Server 2, request 3 to Server 3, then back to Server 1."
             },
             {
              "hl": [
@@ -65,77 +85,112 @@
               1,
               0
              ],
-             "text": "السيرفر بيرد، والرد بيرجع للمستخدم."
+             "text": "السيرفر بيرد، والرد بيرجع للمستخدم.",
+             "text_en": "The server responds, and the response travels back to the user."
             },
             {
              "hl": [
               1,
               3
              ],
-             "text": "الطلب اللي بعده راح لسيرفر ٢. كده الحمل اتوزّع."
+             "text": "الطلب اللي بعده راح لسيرفر ٢. كده الحمل اتوزّع.",
+             "text_en": "The next request goes to Server 2. The load is now balanced."
             },
             {
              "hl": [
               1,
               4
              ],
-             "text": "ولو سيرفر وقع، الـ Load Balancer بيعرف بفحص دوري (Health Check) ويبطّل يبعتله طلبات."
+             "text": "ولو سيرفر وقع، الـ Load Balancer بيعرف بفحص دوري (Health Check) ويبطّل يبعتله طلبات.",
+             "text_en": "If a server goes down, the Load Balancer detects it via periodic Health Checks and stops sending traffic to it."
             }
            ]
           },
           {
            "type": "quiz",
            "q": "إيه الفايدة الأساسية من الـ Load Balancer؟",
+           "q_en": "What is the main benefit of a Load Balancer?",
            "opts": [
             "يخزّن البيانات",
             "يوزّع الطلبات على أكتر من سيرفر",
             "يشفّر الرسائل"
            ],
+           "opts_en": [
+            "Store data",
+            "Distribute requests across multiple servers",
+            "Encrypt messages"
+           ],
            "ans": 1,
-           "why": "وظيفته توزيع الحمل ورفع التوافر."
+           "why": "وظيفته توزيع الحمل ورفع التوافر.",
+           "why_en": "Its job is to distribute load and improve availability."
           },
           {
            "type": "quiz",
            "q": "في طريقة Round Robin، لو عندك ٣ سيرفرات، الطلب الرابع يروح لـ؟",
+           "q_en": "With Round Robin and 3 servers, where does the 4th request go?",
            "opts": [
             "سيرفر ١",
             "سيرفر ٢",
             "سيرفر ٣"
            ],
+           "opts_en": [
+            "Server 1",
+            "Server 2",
+            "Server 3"
+           ],
            "ans": 0,
-           "why": "بنلف على السيرفرات بالترتيب ونرجع للأول."
+           "why": "بنلف على السيرفرات بالترتيب ونرجع للأول.",
+           "why_en": "Requests cycle through servers in order and wrap back to the first."
           },
           {
            "type": "quiz",
            "q": "سيرفر وقع. إيه اللي بيحصل في نظام فيه Health Check؟",
+           "q_en": "A server crashes. What happens in a system with Health Checks?",
            "opts": [
             "الطلبات كلها بتفشل",
             "الـ Load Balancer بيتجاهله ويكمل مع الباقي",
             "المستخدم لازم يغيّر العنوان"
            ],
+           "opts_en": [
+            "All requests fail",
+            "The Load Balancer skips it and routes to the remaining servers",
+            "The user must change the URL"
+           ],
            "ans": 1,
-           "why": "الـ Health Check بيكتشف السيرفر الواقع ويشيله من التوزيع."
+           "why": "الـ Health Check بيكتشف السيرفر الواقع ويشيله من التوزيع.",
+           "why_en": "Health Checks detect the failed server and remove it from rotation."
           }
          ]
         },
         {
          "id": "caching",
          "title": "الـ Caching",
+         "title_en": "Caching",
          "desc": "إزاي نخلي الرد أسرع بحفظ النتائج.",
+         "desc_en": "How to speed up responses by storing results.",
          "steps": [
           {
            "type": "note",
            "title": "ليه نحتاج Cache؟",
-           "text": "قراءة البيانات من قاعدة البيانات في كل مرة بطيئة ومكلفة. الـ Cache مخزن سريع (غالباً في الذاكرة، زي Redis) بنحفظ فيه النتائج اللي بتتطلب كتير."
+           "title_en": "Why do we need a Cache?",
+           "text": "قراءة البيانات من قاعدة البيانات في كل مرة بطيئة ومكلفة. الـ Cache مخزن سريع (غالباً في الذاكرة، زي Redis) بنحفظ فيه النتائج اللي بتتطلب كتير.",
+           "text_en": "Reading from the database every time is slow and expensive. A Cache is a fast store (usually in-memory, like Redis) where we keep frequently requested results."
           },
           {
            "type": "diagram",
            "title": "Cache miss ثم Cache hit",
+           "title_en": "Cache miss then Cache hit",
            "nodes": [
             "المستخدم",
             "التطبيق",
             "Cache",
             "قاعدة البيانات"
+           ],
+           "nodes_en": [
+            "User",
+            "App",
+            "Cache",
+            "Database"
            ],
            "frames": [
             {
@@ -143,28 +198,32 @@
               0,
               1
              ],
-             "text": "المستخدم بيطلب صفحة منتج."
+             "text": "المستخدم بيطلب صفحة منتج.",
+             "text_en": "The user requests a product page."
             },
             {
              "hl": [
               1,
               2
              ],
-             "text": "التطبيق بيسأل الـ Cache الأول. مفيش حاجة محفوظة: ده اسمه Cache miss."
+             "text": "التطبيق بيسأل الـ Cache الأول. مفيش حاجة محفوظة: ده اسمه Cache miss.",
+             "text_en": "The app checks the Cache first. Nothing is stored yet: this is a Cache miss."
             },
             {
              "hl": [
               1,
               3
              ],
-             "text": "التطبيق بيروح لقاعدة البيانات (أبطأ) ويجيب المنتج."
+             "text": "التطبيق بيروح لقاعدة البيانات (أبطأ) ويجيب المنتج.",
+             "text_en": "The app queries the (slower) database and fetches the product."
             },
             {
              "hl": [
               1,
               2
              ],
-             "text": "التطبيق بيحفظ النتيجة في الـ Cache مع وقت صلاحية TTL."
+             "text": "التطبيق بيحفظ النتيجة في الـ Cache مع وقت صلاحية TTL.",
+             "text_en": "The app stores the result in the Cache with a TTL (expiration time)."
             },
             {
              "hl": [
@@ -172,36 +231,53 @@
               1,
               2
              ],
-             "text": "في المرة الجاية، الـ Cache عنده الإجابة: Cache hit. الرد سريع ومن غير ما نلمس قاعدة البيانات."
+             "text": "في المرة الجاية، الـ Cache عنده الإجابة: Cache hit. الرد سريع ومن غير ما نلمس قاعدة البيانات.",
+             "text_en": "Next time, the Cache has the answer: Cache hit. The response is fast without touching the database."
             }
            ]
           },
           {
            "type": "note",
            "title": "التحدي: البيانات القديمة",
-           "text": "لو المنتج اتغيّر سعره، والـ Cache لسه عنده السعر القديم؟ بنحل ده بطريقتين: نحط TTL قصير، أو نمسح (Invalidate) الـ Cache لما البيانات تتغير."
+           "title_en": "The Challenge: Stale Data",
+           "text": "لو المنتج اتغيّر سعره، والـ Cache لسه عنده السعر القديم؟ بنحل ده بطريقتين: نحط TTL قصير، أو نمسح (Invalidate) الـ Cache لما البيانات تتغير.",
+           "text_en": "What if a product's price changes while the Cache still holds the old price? We solve this in two ways: use a short TTL, or invalidate the Cache entry when data changes."
           },
           {
            "type": "quiz",
            "q": "إيه معنى Cache hit؟",
+           "q_en": "What does Cache hit mean?",
            "opts": [
             "الـ Cache لقى البيانات المطلوبة",
             "الـ Cache وقع",
             "القاعدة اتحدثت"
            ],
+           "opts_en": [
+            "The Cache found the requested data",
+            "The Cache crashed",
+            "The database was updated"
+           ],
            "ans": 0,
-           "why": "Hit = البيانات كانت موجودة في الـ Cache."
+           "why": "Hit = البيانات كانت موجودة في الـ Cache.",
+           "why_en": "Hit = the requested data was already in the Cache."
           },
           {
            "type": "quiz",
            "q": "إيه وظيفة الـ TTL؟",
+           "q_en": "What is the purpose of TTL?",
            "opts": [
             "يحدد حجم الـ Cache",
             "يحدد وقت صلاحية العنصر قبل ما يتمسح",
             "يشفّر البيانات"
            ],
+           "opts_en": [
+            "Sets the Cache size",
+            "Sets how long an entry stays valid before expiring",
+            "Encrypts the data"
+           ],
            "ans": 1,
-           "why": "TTL = Time To Live."
+           "why": "TTL = Time To Live.",
+           "why_en": "TTL = Time To Live."
           }
          ]
         }
@@ -214,33 +290,43 @@
   {
    "id": "be",
    "name": "الباك إند",
+   "name_en": "Backend Engineering",
    "icon": "⚙️",
    "desc": "الويب وAPIs وقواعد البيانات.",
+   "desc_en": "The web, APIs, and databases.",
    "courses": [
     {
      "id": "be",
      "name": "هندسة الباك إند",
+     "name_en": "Backend Architecture",
      "badge": "BE",
      "color": "#be123c",
      "desc": "HTTP وREST وقواعد البيانات من منظور المهندس.",
+     "desc_en": "HTTP, REST, and databases from an engineer's perspective.",
      "units": [
       {
        "id": "web",
        "title": "الوحدة ١: أساسيات الويب",
+       "title_en": "Unit 1: Web Fundamentals",
        "lessons": [
         {
          "id": "http-journey",
          "title": "رحلة طلب HTTP",
+         "title_en": "HTTP Request Journey",
          "desc": "إيه اللي بيحصل بعد ما تكتب عنوان في المتصفح.",
+         "desc_en": "What happens after you type a URL into the browser.",
          "steps": [
           {
            "type": "note",
            "title": "الفكرة",
-           "text": "كل مرة بتفتح موقع، بيحصل سلسلة خطوات في ثواني. فهمها بيخليك تعرف تحدد المشكلة فين لما حاجة تتعطل."
+           "title_en": "The Idea",
+           "text": "كل مرة بتفتح موقع، بيحصل سلسلة خطوات في ثواني. فهمها بيخليك تعرف تحدد المشكلة فين لما حاجة تتعطل.",
+           "text_en": "Every time you open a website, a chain of steps happens in seconds. Understanding it helps you pinpoint what broke when something fails."
           },
           {
            "type": "diagram",
            "title": "من المتصفح للقاعدة والعكس",
+           "title_en": "From Browser to Database and Back",
            "nodes": [
             "المتصفح",
             "DNS",
@@ -248,40 +334,52 @@
             "التطبيق",
             "قاعدة البيانات"
            ],
+           "nodes_en": [
+            "Browser",
+            "DNS",
+            "Server",
+            "App",
+            "Database"
+           ],
            "frames": [
             {
              "hl": [
               0
              ],
-             "text": "بتكتب example.com. المتصفح لازم يعرف عنوان الـ IP."
+             "text": "بتكتب example.com. المتصفح لازم يعرف عنوان الـ IP.",
+             "text_en": "You type example.com. The browser needs to find its IP address."
             },
             {
              "hl": [
               0,
               1
              ],
-             "text": "بيسأل الـ DNS: ما عنوان example.com؟ والـ DNS بيرد بـ IP."
+             "text": "بيسأل الـ DNS: ما عنوان example.com؟ والـ DNS بيرد بـ IP.",
+             "text_en": "It asks DNS: what is the address for example.com? DNS replies with an IP."
             },
             {
              "hl": [
               0,
               2
              ],
-             "text": "المتصفح بيفتح اتصال بالسيرفر ويبعت طلب HTTP، مثلاً GET /products."
+             "text": "المتصفح بيفتح اتصال بالسيرفر ويبعت طلب HTTP، مثلاً GET /products.",
+             "text_en": "The browser opens a connection to the server and sends an HTTP request, e.g., GET /products."
             },
             {
              "hl": [
               2,
               3
              ],
-             "text": "السيرفر بيمرّر الطلب للتطبيق (الكود بتاعك)."
+             "text": "السيرفر بيمرّر الطلب للتطبيق (الكود بتاعك).",
+             "text_en": "The server forwards the request to the application (your code)."
             },
             {
              "hl": [
               3,
               4
              ],
-             "text": "التطبيق بيستعلم من قاعدة البيانات."
+             "text": "التطبيق بيستعلم من قاعدة البيانات.",
+             "text_en": "The application queries the database."
             },
             {
              "hl": [
@@ -290,84 +388,123 @@
               2,
               0
              ],
-             "text": "النتيجة بترجع في رد HTTP فيه كود حالة (Status Code) ومحتوى."
+             "text": "النتيجة بترجع في رد HTTP فيه كود حالة (Status Code) ومحتوى.",
+             "text_en": "The result comes back in an HTTP response containing a Status Code and body."
             }
            ]
           },
           {
            "type": "note",
            "title": "أكواد الحالة",
-           "text": "200 = نجح\n201 = اتعمل (Created)\n400 = الطلب غلط\n401 = لازم تسجّل دخول\n404 = مش موجود\n500 = خطأ في السيرفر"
+           "title_en": "Status Codes",
+           "text": "200 = نجح\n201 = اتعمل (Created)\n400 = الطلب غلط\n401 = لازم تسجّل دخول\n404 = مش موجود\n500 = خطأ في السيرفر",
+           "text_en": "200 = OK\n201 = Created\n400 = Bad Request\n401 = Unauthorized\n404 = Not Found\n500 = Internal Server Error"
           },
           {
            "type": "quiz",
            "q": "المستخدم طلب صفحة مش موجودة. الكود اللي يرجع؟",
+           "q_en": "A user requested a page that doesn't exist. Which code is returned?",
            "opts": [
             "200",
             "404",
             "500"
            ],
+           "opts_en": [
+            "200",
+            "404",
+            "500"
+           ],
            "ans": 1,
-           "why": "404 = Not Found."
+           "why": "404 = Not Found.",
+           "why_en": "404 = Not Found."
           },
           {
            "type": "quiz",
            "q": "تطبيقك رمى استثناء غير متوقع. الكود المناسب؟",
+           "q_en": "Your app threw an unexpected exception. Which code fits?",
            "opts": [
             "400",
             "404",
             "500"
            ],
+           "opts_en": [
+            "400",
+            "404",
+            "500"
+           ],
            "ans": 2,
-           "why": "5xx تعني خطأ من جهة السيرفر."
+           "why": "5xx تعني خطأ من جهة السيرفر.",
+           "why_en": "5xx indicates a server-side error."
           }
          ]
         },
         {
          "id": "rest",
          "title": "تصميم REST API",
+         "title_en": "REST API Design",
          "desc": "الـ endpoints وأفعال HTTP.",
+         "desc_en": "Endpoints and HTTP verbs.",
          "steps": [
           {
            "type": "note",
            "title": "REST ببساطة",
-           "text": "في REST كل \"مورد\" (Resource) له عنوان، مثلاً /users، والفعل (Method) بيحدد العملية: GET للقراءة، POST للإنشاء، PUT/PATCH للتعديل، DELETE للحذف."
+           "title_en": "REST Simply",
+           "text": "في REST كل \"مورد\" (Resource) له عنوان، مثلاً /users، والفعل (Method) بيحدد العملية: GET للقراءة، POST للإنشاء، PUT/PATCH للتعديل، DELETE للحذف.",
+           "text_en": "In REST, every Resource has a URL like /users, and the HTTP Method defines the action: GET to read, POST to create, PUT/PATCH to update, DELETE to remove."
           },
           {
            "type": "code",
            "title": "إنشاء مستخدم",
+           "title_en": "Creating a User",
            "code": "POST /users\nContent-Type: application/json\n\n{ \"name\": \"Ali\", \"email\": \"ali@example.com\" }",
            "out": "HTTP/1.1 201 Created\n\n{ \"id\": 42, \"name\": \"Ali\" }",
-           "text": "الطلب بيبعت JSON، والرد بيرجع الكود 201 ومعاه المورد الجديد."
+           "text": "الطلب بيبعت JSON، والرد بيرجع الكود 201 ومعاه المورد الجديد.",
+           "text_en": "The request sends JSON, and the response returns status 201 with the newly created resource."
           },
           {
            "type": "code",
            "title": "قراءة مستخدم",
+           "title_en": "Reading a User",
            "code": "GET /users/42",
            "out": "HTTP/1.1 200 OK\n\n{ \"id\": 42, \"name\": \"Ali\" }",
-           "text": "GET للقراءة فقط ومبيغيّرش حاجة."
+           "text": "GET للقراءة فقط ومبيغيّرش حاجة.",
+           "text_en": "GET is read-only and does not modify any state."
           },
           {
            "type": "quiz",
            "q": "أي فعل مناسب لحذف مستخدم؟",
+           "q_en": "Which HTTP verb is right for deleting a user?",
            "opts": [
             "GET",
             "POST",
             "DELETE"
            ],
+           "opts_en": [
+            "GET",
+            "POST",
+            "DELETE"
+           ],
            "ans": 2,
-           "why": "DELETE /users/42."
+           "why": "DELETE /users/42.",
+           "why_en": "DELETE /users/42."
           },
           {
            "type": "quiz",
            "q": "أي عنوان أنسب لقراءة مستخدم رقم ٧؟",
+           "q_en": "Which endpoint best fits reading user #7?",
            "opts": [
             "GET /getUser?id=7",
             "GET /users/7",
             "POST /users/7"
            ],
+           "opts_en": [
+            "GET /getUser?id=7",
+            "GET /users/7",
+            "POST /users/7"
+           ],
            "ans": 1,
-           "why": "في REST نستخدم أسماء الموارد في العنوان والفعل بيحدد العملية."
+           "why": "في REST نستخدم أسماء الموارد في العنوان والفعل بيحدد العملية.",
+           "why_en": "In REST, URLs name resources and the HTTP verb defines the action."
           }
          ]
         }
@@ -380,123 +517,176 @@
   {
    "id": "py",
    "name": "بايثون",
+   "name_en": "Python",
    "icon": "🐍",
    "desc": "من أول سطر كود لحد مشاريع حقيقية.",
+   "desc_en": "From your first line of code to real projects.",
    "courses": [
     {
      "id": "py",
      "name": "بايثون من الصفر",
+     "name_en": "Python from Scratch",
      "badge": "PY",
      "color": "#ca8a04",
      "desc": "اكتب أول كود لك وافهم كل سطر.",
+     "desc_en": "Write your first code and understand every line.",
      "units": [
       {
        "id": "start",
        "title": "الوحدة ١: الأساسيات",
+       "title_en": "Unit 1: Basics",
        "lessons": [
         {
          "id": "variables",
          "title": "المتغيرات والأنواع",
+         "title_en": "Variables & Types",
          "desc": "خزّن القيم واطبعها.",
+         "desc_en": "Store values and print them.",
          "steps": [
           {
            "type": "note",
            "title": "المتغير",
-           "text": "المتغير اسم بنحط عليه قيمة. في بايثون مش محتاج تعلن نوعه: بتكتب الاسم وعلامة = والقيمة."
+           "title_en": "Variables",
+           "text": "المتغير اسم بنحط عليه قيمة. في بايثون مش محتاج تعلن نوعه: بتكتب الاسم وعلامة = والقيمة.",
+           "text_en": "A variable is a name holding a value. In Python, you don't need to declare its type: just write the name, =, and the value."
           },
           {
            "type": "code",
            "title": "أول متغيرات",
+           "title_en": "First Variables",
            "code": "name = \"Ali\"\nage = 25\nprint(name)\nprint(age + 1)",
            "out": "Ali\n26",
-           "text": "السطر الأول بيخزّن نص، التاني رقم. print بتطبع. age + 1 بتحسب ٢٦ من غير ما تغيّر age."
+           "text": "السطر الأول بيخزّن نص، التاني رقم. print بتطبع. age + 1 بتحسب ٢٦ من غير ما تغيّر age.",
+           "text_en": "Line 1 stores text, line 2 stores a number. print outputs values. age + 1 computes 26 without changing age."
           },
           {
            "type": "note",
            "title": "الأنواع الأساسية",
-           "text": "str = نص، مثل \"Ali\"\nint = رقم صحيح، مثل 25\nfloat = رقم عشري، مثل 3.14\nbool = صح أو خطأ، True / False"
+           "title_en": "Basic Types",
+           "text": "str = نص، مثل \"Ali\"\nint = رقم صحيح، مثل 25\nfloat = رقم عشري، مثل 3.14\nbool = صح أو خطأ، True / False",
+           "text_en": "str = text, e.g., \"Ali\"\nint = integer, e.g., 25\nfloat = decimal number, e.g., 3.14\nbool = True or False"
           },
           {
            "type": "code",
            "title": "معرفة النوع",
+           "title_en": "Checking the Type",
            "code": "print(type(\"Ali\"))\nprint(type(25))\nprint(type(3.14))\nprint(type(True))",
            "out": "<class 'str'>\n<class 'int'>\n<class 'float'>\n<class 'bool'>",
-           "text": "type() بترجع نوع القيمة."
+           "text": "type() بترجع نوع القيمة.",
+           "text_en": "type() returns the type of a value."
           },
           {
            "type": "quiz",
            "q": "ناتج print(10 + 5)؟",
+           "q_en": "What is the output of print(10 + 5)?",
            "opts": [
             "\"10 + 5\"",
             "15",
             "105"
            ],
+           "opts_en": [
+            "\"10 + 5\"",
+            "15",
+            "105"
+           ],
            "ans": 1,
-           "why": "الأرقام بتتجمع."
+           "why": "الأرقام بتتجمع.",
+           "why_en": "Numbers are added together."
           },
           {
            "type": "quiz",
            "q": "إيه نوع القيمة 3.14؟",
+           "q_en": "What type is the value 3.14?",
            "opts": [
             "int",
             "str",
             "float"
            ],
+           "opts_en": [
+            "int",
+            "str",
+            "float"
+           ],
            "ans": 2,
-           "why": "الرقم اللي فيه فاصلة عشرية = float."
+           "why": "الرقم اللي فيه فاصلة عشرية = float.",
+           "why_en": "A number with a decimal point is a float."
           }
          ]
         },
         {
          "id": "conditions-loops",
          "title": "الشروط والحلقات",
+         "title_en": "Conditions & Loops",
          "desc": "if و for.",
+         "desc_en": "if and for.",
          "steps": [
           {
            "type": "note",
            "title": "اتخاذ قرار",
-           "text": "if بتنفّذ كود لو الشرط صح. المسافة البادئة (Indentation) مهمة جداً في بايثون: هي اللي بتحدد الكود اللي جوه الشرط."
+           "title_en": "Making Decisions",
+           "text": "if بتنفّذ كود لو الشرط صح. المسافة البادئة (Indentation) مهمة جداً في بايثون: هي اللي بتحدد الكود اللي جوه الشرط.",
+           "text_en": "if runs code when a condition is true. Indentation is crucial in Python: it defines which code belongs inside the block."
           },
           {
            "type": "code",
            "title": "if / else",
+           "title_en": "if / else",
            "code": "age = 17\nif age >= 18:\n    print(\"adult\")\nelse:\n    print(\"minor\")",
            "out": "minor",
-           "text": "age أقل من ١٨، فالشرط غلط وتنفذ else."
+           "text": "age أقل من ١٨، فالشرط غلط وتنفذ else.",
+           "text_en": "age is less than 18, so the condition is false and else runs."
           },
           {
            "type": "note",
            "title": "التكرار",
-           "text": "for بتكرر كود على مجموعة من القيم. range(3) بتدي ٠ و١ و٢."
+           "title_en": "Iteration",
+           "text": "for بتكرر كود على مجموعة من القيم. range(3) بتدي ٠ و١ و٢.",
+           "text_en": "for repeats code over a sequence of values. range(3) produces 0, 1, and 2."
           },
           {
            "type": "code",
            "title": "حلقة for",
+           "title_en": "for Loop",
            "code": "for i in range(3):\n    print(i)",
            "out": "0\n1\n2",
-           "text": "العد بيبدأ من صفر، و range(3) مش بتضم ٣."
+           "text": "العد بيبدأ من صفر، و range(3) مش بتضم ٣.",
+           "text_en": "Counting starts at 0, and range(3) does not include 3."
           },
           {
            "type": "quiz",
            "q": "ناتج: for i in range(2): print(i)",
+           "q_en": "Output of: for i in range(2): print(i)",
            "opts": [
             "0 ثم 1",
             "1 ثم 2",
             "0 ثم 1 ثم 2"
            ],
+           "opts_en": [
+            "0 then 1",
+            "1 then 2",
+            "0 then 1 then 2"
+           ],
            "ans": 0,
-           "why": "range(2) = 0 و 1."
+           "why": "range(2) = 0 و 1.",
+           "why_en": "range(2) produces 0 and 1."
           },
           {
            "type": "quiz",
            "q": "ليه المسافة البادئة مهمة في بايثون؟",
+           "q_en": "Why is indentation important in Python?",
            "opts": [
             "للزينة فقط",
             "بتحدد الكود اللي تابع للشرط أو الحلقة",
             "بتسرّع البرنامج"
            ],
+           "opts_en": [
+            "Purely cosmetic",
+            "It defines which code belongs to the condition or loop",
+            "It makes the program faster"
+           ],
            "ans": 1,
-           "why": "من غيرها بيحصل IndentationError أو يتغير المعنى."
+           "why": "من غيرها بيحصل IndentationError أو يتغير المعنى.",
+           "why_en": "Without it, Python raises an IndentationError or changes program logic."
           }
          ]
         }
@@ -509,98 +699,138 @@
   {
    "id": "lang",
    "name": "اللغات",
+   "name_en": "Languages",
    "icon": "🌍",
    "desc": "تعلّم لغة جديدة بدروس تفاعلية، شرح بالعربي.",
+   "desc_en": "Learn a new language with interactive step-by-step lessons.",
    "courses": [
     {
      "id": "en",
      "name": "الإنجليزية",
+     "name_en": "English",
      "native": "English",
      "badge": "EN",
      "color": "#2563eb",
      "speech": "en-US",
      "desc": "من التحية لأول محادثة حقيقية، خطوة بخطوة.",
+     "desc_en": "From basic greetings to your first real conversation, step by step.",
      "units": [
       {
        "id": "basics",
        "title": "الوحدة ١: البداية",
+       "title_en": "Unit 1: Getting Started",
        "lessons": [
         {
          "id": "greetings",
          "title": "التحيات",
+         "title_en": "Greetings",
          "desc": "قل مرحباً وصباح الخير وسلّم على أي حد.",
+         "desc_en": "Say hello, good morning, and greet anyone.",
          "steps": [
           {
            "type": "note",
            "title": "هنتعلم إيه؟",
-           "text": "في الدرس ده هتتعلم أهم التحيات في الإنجليزي: إزاي تسلّم، وإزاي تسأل \"كيف حالك؟\"، وإزاي تقول \"مع السلامة\". كل بطاقة فيها الجملة بالإنجليزي، نطقها بحروف عربية، ومعناها. اضغط على 🔊 عشان تسمع النطق."
+           "title_en": "What will we learn?",
+           "text": "في الدرس ده هتتعلم أهم التحيات في الإنجليزي: إزاي تسلّم، وإزاي تسأل \"كيف حالك؟\"، وإزاي تقول \"مع السلامة\". كل بطاقة فيها الجملة بالإنجليزي، نطقها بحروف عربية، ومعناها. اضغط على 🔊 عشان تسمع النطق.",
+           "text_en": "In this lesson you'll learn essential English greetings: how to say hello, ask \"How are you?\", and say goodbye. Each card shows the phrase, its pronunciation, and its meaning. Tap the speaker icon to hear it."
           },
           {
            "type": "phrase",
            "t": "Hello",
            "p": "هَلو",
+           "p_en": "heh-LOH",
            "a": "مرحباً",
-           "note": "أشهر تحية، تنفع في أي وقت ومع أي شخص."
+           "a_en": "Hello",
+           "note": "أشهر تحية، تنفع في أي وقت ومع أي شخص.",
+           "note_en": "The most common greeting, works anytime with anyone."
           },
           {
            "type": "phrase",
            "t": "Hi",
            "p": "هاي",
+           "p_en": "hy",
            "a": "أهلاً",
-           "note": "نسخة قصيرة وغير رسمية من Hello، مع الأصحاب."
+           "a_en": "Hi",
+           "note": "نسخة قصيرة وغير رسمية من Hello، مع الأصحاب.",
+           "note_en": "A short, casual version of Hello, great with friends."
           },
           {
            "type": "phrase",
            "t": "Good morning",
            "p": "جُود مُورنينغ",
+           "p_en": "gud MOR-ning",
            "a": "صباح الخير",
-           "note": "تُقال من الفجر لحد الظهر تقريباً."
+           "a_en": "Good morning",
+           "note": "تُقال من الفجر لحد الظهر تقريباً.",
+           "note_en": "Used from dawn until around noon."
           },
           {
            "type": "phrase",
            "t": "Good afternoon",
            "p": "جُود آفترنُون",
+           "p_en": "gud af-ter-NOON",
            "a": "طاب يومك (بعد الظهر)",
-           "note": "من الظهر لحد المغرب تقريباً."
+           "a_en": "Good afternoon",
+           "note": "من الظهر لحد المغرب تقريباً.",
+           "note_en": "Used from noon until around sunset."
           },
           {
            "type": "phrase",
            "t": "Good evening",
            "p": "جُود إيفنينغ",
+           "p_en": "gud EEV-ning",
            "a": "مساء الخير",
-           "note": "تُقال في المساء عند اللقاء."
+           "a_en": "Good evening",
+           "note": "تُقال في المساء عند اللقاء.",
+           "note_en": "Used when meeting someone in the evening."
           },
           {
            "type": "phrase",
            "t": "Good night",
            "p": "جُود نايت",
+           "p_en": "gud NYT",
            "a": "تصبح على خير",
-           "note": "تُقال عند النوم أو عند الوداع في آخر الليل، مش عند اللقاء."
+           "a_en": "Good night",
+           "note": "تُقال عند النوم أو عند الوداع في آخر الليل، مش عند اللقاء.",
+           "note_en": "Said before sleep or when parting late at night — not as a hello."
           },
           {
            "type": "quiz",
            "q": "بتقابل زميلك الساعة ٩ الصبح. إيه التحية المناسبة؟",
+           "q_en": "You meet a colleague at 9 AM. Which greeting fits?",
            "opts": [
             "Good night",
             "Good morning",
             "Good evening"
            ],
+           "opts_en": [
+            "Good night",
+            "Good morning",
+            "Good evening"
+           ],
            "ans": 1,
-           "why": "Good morning هي تحية الصباح. Good night للنوم والوداع فقط."
+           "why": "Good morning هي تحية الصباح. Good night للنوم والوداع فقط.",
+           "why_en": "Good morning is the morning greeting. Good night is only for bedtime or parting."
           },
           {
            "type": "phrase",
            "t": "How are you?",
            "p": "هاو آر يو؟",
+           "p_en": "how ar yoo?",
            "a": "كيف حالك؟",
-           "note": "سؤال بعد التحية مباشرة، وغالباً مش بيستنى إجابة طويلة."
+           "a_en": "How are you?",
+           "note": "سؤال بعد التحية مباشرة، وغالباً مش بيستنى إجابة طويلة.",
+           "note_en": "Asked right after greeting; usually expects a brief friendly reply."
           },
           {
            "type": "phrase",
            "t": "I'm fine, thank you",
            "p": "آيم فاين، ثانك يو",
+           "p_en": "ym fyn, thank yoo",
            "a": "أنا بخير، شكراً",
-           "note": "I'm اختصار I am. تقدر تقول I'm good أو I'm great كمان."
+           "a_en": "I'm fine, thank you",
+           "note": "I'm اختصار I am. تقدر تقول I'm good أو I'm great كمان.",
+           "note_en": "I'm is short for I am. You can also say I'm good or I'm great."
           },
           {
            "type": "dialog",
@@ -608,23 +838,27 @@
             [
              "A",
              "Hi, how are you?",
-             "أهلاً، كيف حالك؟"
+             "أهلاً، كيف حالك؟",
+             "Hi, how are you?"
             ],
             [
              "B",
              "I'm fine, thank you. And you?",
-             "أنا بخير، شكراً. وأنت؟"
+             "أنا بخير، شكراً. وأنت؟",
+             "I'm fine, thank you. And you?"
             ],
             [
              "A",
              "I'm good, thanks!",
-             "أنا بخير، شكراً!"
+             "أنا بخير، شكراً!",
+             "I'm good, thanks!"
             ]
            ]
           },
           {
            "type": "build",
            "prompt": "رتّب الجملة: \"أنا بخير، شكراً\"",
+           "prompt_en": "Build the sentence: \"I'm fine, thank you\"",
            "answer": "I'm fine thank you",
            "extra": [
             "hello",
@@ -635,107 +869,158 @@
            "type": "phrase",
            "t": "Goodbye",
            "p": "جُود باي",
+           "p_en": "gud-BY",
            "a": "مع السلامة",
-           "note": "وداع عادي. و Bye أقصر وأكثر استخداماً بين الأصحاب."
+           "a_en": "Goodbye",
+           "note": "وداع عادي. و Bye أقصر وأكثر استخداماً بين الأصحاب.",
+           "note_en": "Standard farewell. Bye is shorter and more common with friends."
           },
           {
            "type": "phrase",
            "t": "See you later",
            "p": "سي يو لايتر",
+           "p_en": "see yoo LAY-ter",
            "a": "أراك لاحقاً",
-           "note": "لما تتوقع تقابل الشخص تاني قريب."
+           "a_en": "See you later",
+           "note": "لما تتوقع تقابل الشخص تاني قريب.",
+           "note_en": "Used when you expect to see the person again soon."
           },
           {
            "type": "quiz",
            "q": "إيه معنى \"How are you?\"",
+           "q_en": "What does \"How are you?\" mean?",
            "opts": [
             "ما اسمك؟",
             "كيف حالك؟",
             "من أين أنت؟"
            ],
+           "opts_en": [
+            "What is your name?",
+            "How are you?",
+            "Where are you from?"
+           ],
            "ans": 1,
-           "why": "How are you? تعني كيف حالك؟"
+           "why": "How are you? تعني كيف حالك؟",
+           "why_en": "How are you? asks how someone is doing."
           },
           {
            "type": "quiz",
            "q": "كيف تودّع صديقك وتقول \"أراك لاحقاً\"؟",
+           "q_en": "How do you say \"See you later\" when parting with a friend?",
            "opts": [
             "See you later",
             "Good morning",
             "Nice to meet you"
            ],
+           "opts_en": [
+            "See you later",
+            "Good morning",
+            "Nice to meet you"
+           ],
            "ans": 0,
-           "why": "See you later = أراك لاحقاً."
+           "why": "See you later = أراك لاحقاً.",
+           "why_en": "See you later is a casual farewell."
           }
          ]
         },
         {
          "id": "introductions",
          "title": "التعريف بنفسك",
+         "title_en": "Introducing Yourself",
          "desc": "اسمك، بلدك، وشغلك.",
+         "desc_en": "Your name, country, and job.",
          "steps": [
           {
            "type": "note",
            "title": "التعريف بالنفس",
-           "text": "هنتعلم إزاي تقول اسمك وبلدك وشغلك، وإزاي تسأل الناس نفس الأسئلة. هتلاحظ إن الجملة الإنجليزية لازم يكون فيها فعل، مثل am / is / are، حتى لو في العربي مش بنقولها."
+           "title_en": "Introducing Yourself",
+           "text": "هنتعلم إزاي تقول اسمك وبلدك وشغلك، وإزاي تسأل الناس نفس الأسئلة. هتلاحظ إن الجملة الإنجليزية لازم يكون فيها فعل، مثل am / is / are، حتى لو في العربي مش بنقولها.",
+           "text_en": "You'll learn how to share your name, country, and job, and ask others the same. Notice that English sentences always require a verb like am / is / are."
           },
           {
            "type": "phrase",
            "t": "What is your name?",
            "p": "وات إيز يور نيم؟",
+           "p_en": "wut iz yor naym?",
            "a": "ما اسمك؟",
-           "note": "تقدر تقول كمان: What's your name?"
+           "a_en": "What is your name?",
+           "note": "تقدر تقول كمان: What's your name?",
+           "note_en": "You can also say: What's your name?"
           },
           {
            "type": "phrase",
            "t": "My name is Mohamed",
            "p": "ماي نيم إيز محمد",
+           "p_en": "my naym iz Mohamed",
            "a": "اسمي محمد",
-           "note": "بدّل Mohamed باسمك."
+           "a_en": "My name is Mohamed",
+           "note": "بدّل Mohamed باسمك.",
+           "note_en": "Replace Mohamed with your own name."
           },
           {
            "type": "phrase",
            "t": "Nice to meet you",
            "p": "نايس تو ميت يو",
+           "p_en": "nys too meet yoo",
            "a": "تشرفت بمعرفتك",
-           "note": "تُقال في أول لقاء."
+           "a_en": "Nice to meet you",
+           "note": "تُقال في أول لقاء.",
+           "note_en": "Said when meeting someone for the first time."
           },
           {
            "type": "note",
            "title": "الفعل to be",
-           "text": "I am = أنا\nYou are = أنت\nHe is = هو\nShe is = هي\n\nمثال: I am Mohamed. She is Sara.\nفي الكلام السريع بنختصر: I'm, you're, he's, she's."
+           "title_en": "The Verb 'to be'",
+           "text": "I am = أنا\nYou are = أنت\nHe is = هو\nShe is = هي\n\nمثال: I am Mohamed. She is Sara.\nفي الكلام السريع بنختصر: I'm, you're, he's, she's.",
+           "text_en": "I am\nYou are\nHe is\nShe is\n\nExample: I am Mohamed. She is Sara.\nIn everyday speech we contract: I'm, you're, he's, she's."
           },
           {
            "type": "quiz",
            "q": "اختر الجملة الصحيحة:",
+           "q_en": "Choose the correct sentence:",
            "opts": [
             "She am Sara",
             "She is Sara",
             "She are Sara"
            ],
+           "opts_en": [
+            "She am Sara",
+            "She is Sara",
+            "She are Sara"
+           ],
            "ans": 1,
-           "why": "مع she و he نستخدم is."
+           "why": "مع she و he نستخدم is.",
+           "why_en": "With she and he we use 'is'."
           },
           {
            "type": "phrase",
            "t": "Where are you from?",
            "p": "وير آر يو فروم؟",
+           "p_en": "wair ar yoo frum?",
            "a": "من أين أنت؟",
-           "note": "سؤال شائع جداً في أول لقاء."
+           "a_en": "Where are you from?",
+           "note": "سؤال شائع جداً في أول لقاء.",
+           "note_en": "A very common question when first meeting someone."
           },
           {
            "type": "phrase",
            "t": "I'm from Egypt",
            "p": "آيم فروم إيجيبت",
+           "p_en": "ym frum EE-jipt",
            "a": "أنا من مصر",
-           "note": "غيّر Egypt لأي بلد: Saudi Arabia, Jordan, Morocco."
+           "a_en": "I'm from Egypt",
+           "note": "غيّر Egypt لأي بلد: Saudi Arabia, Jordan, Morocco.",
+           "note_en": "Swap Egypt for any country: Saudi Arabia, Jordan, Morocco."
           },
           {
            "type": "phrase",
            "t": "I'm an engineer",
            "p": "آيم آن إنجنير",
+           "p_en": "ym an en-ji-NEER",
            "a": "أنا مهندس",
-           "note": "نستخدم an قبل الكلمة اللي تبدأ بحرف صوتي زي engineer."
+           "a_en": "I'm an engineer",
+           "note": "نستخدم an قبل الكلمة اللي تبدأ بحرف صوتي زي engineer.",
+           "note_en": "We use 'an' before words starting with a vowel sound like engineer."
           },
           {
            "type": "dialog",
@@ -743,33 +1028,39 @@
             [
              "A",
              "Hello! What's your name?",
-             "مرحباً! ما اسمك؟"
+             "مرحباً! ما اسمك؟",
+             "Hello! What's your name?"
             ],
             [
              "B",
              "My name is Ali. What's your name?",
-             "اسمي علي. وما اسمك؟"
+             "اسمي علي. وما اسمك؟",
+             "My name is Ali. What's your name?"
             ],
             [
              "A",
              "I'm Sara. Nice to meet you.",
-             "أنا سارة. تشرفت بمعرفتك."
+             "أنا سارة. تشرفت بمعرفتك.",
+             "I'm Sara. Nice to meet you."
             ],
             [
              "B",
              "Nice to meet you too. Where are you from?",
-             "وأنا أيضاً. من أين أنت؟"
+             "وأنا أيضاً. من أين أنت؟",
+             "Nice to meet you too. Where are you from?"
             ],
             [
              "A",
              "I'm from Egypt.",
-             "أنا من مصر."
+             "أنا من مصر.",
+             "I'm from Egypt."
             ]
            ]
           },
           {
            "type": "build",
            "prompt": "رتّب الجملة: \"اسمي علي\"",
+           "prompt_en": "Build the sentence: \"My name is Ali\"",
            "answer": "My name is Ali",
            "extra": [
             "your",
@@ -779,6 +1070,7 @@
           {
            "type": "build",
            "prompt": "رتّب الجملة: \"أنا من مصر\"",
+           "prompt_en": "Build the sentence: \"I'm from Egypt\"",
            "answer": "I'm from Egypt",
            "extra": [
             "is",
@@ -788,142 +1080,205 @@
           {
            "type": "quiz",
            "q": "إزاي ترد على \"Nice to meet you\"؟",
+           "q_en": "How do you reply to \"Nice to meet you\"?",
            "opts": [
             "Nice to meet you too",
             "Good night",
             "I am fine thanks"
            ],
+           "opts_en": [
+            "Nice to meet you too",
+            "Good night",
+            "I am fine thanks"
+           ],
            "ans": 0,
-           "why": "الرد الطبيعي: Nice to meet you too (وأنا أيضاً)."
+           "why": "الرد الطبيعي: Nice to meet you too (وأنا أيضاً).",
+           "why_en": "The natural reply is: Nice to meet you too."
           }
          ]
         },
         {
          "id": "numbers",
          "title": "الأرقام من ١ إلى ١٠",
+         "title_en": "Numbers 1 to 10",
          "desc": "عدّ بالإنجليزي بثقة.",
+         "desc_en": "Count in English with confidence.",
          "steps": [
           {
            "type": "note",
            "title": "الأرقام",
-           "text": "الأرقام من واحد لعشرة هي أساس كل حاجة: السن، الأسعار، التليفون، الوقت. هنشوفها مع رسم نقط يعدّ معاك."
+           "title_en": "Numbers",
+           "text": "الأرقام من واحد لعشرة هي أساس كل حاجة: السن، الأسعار، التليفون، الوقت. هنشوفها مع رسم نقط يعدّ معاك.",
+           "text_en": "Numbers 1 to 10 are the foundation for everything: age, prices, phone numbers, and time. Each card shows dots to count along."
           },
           {
            "type": "phrase",
            "t": "One",
            "p": "وان",
+           "p_en": "wun",
            "a": "واحد",
+           "a_en": "One (1)",
            "note": "",
+           "note_en": "",
            "n": 1
           },
           {
            "type": "phrase",
            "t": "Two",
            "p": "تو",
+           "p_en": "too",
            "a": "اثنان",
+           "a_en": "Two (2)",
            "note": "",
+           "note_en": "",
            "n": 2
           },
           {
            "type": "phrase",
            "t": "Three",
            "p": "ثري",
+           "p_en": "three",
            "a": "ثلاثة",
+           "a_en": "Three (3)",
            "note": "الـ th صوت اللسان بين الأسنان، قريب من \"ث\".",
+           "note_en": "The 'th' sound is made with your tongue lightly between your teeth.",
            "n": 3
           },
           {
            "type": "quiz",
            "q": "كم عدد النقط في \"Two\"؟",
+           "q_en": "How many dots are in \"Two\"?",
            "opts": [
             "١",
             "٢",
             "٣"
            ],
+           "opts_en": [
+            "1",
+            "2",
+            "3"
+           ],
            "ans": 1,
-           "why": "Two = ٢."
+           "why": "Two = ٢.",
+           "why_en": "Two = 2."
           },
           {
            "type": "phrase",
            "t": "Four",
            "p": "فور",
+           "p_en": "for",
            "a": "أربعة",
+           "a_en": "Four (4)",
            "note": "",
+           "note_en": "",
            "n": 4
           },
           {
            "type": "phrase",
            "t": "Five",
            "p": "فايف",
+           "p_en": "fyv",
            "a": "خمسة",
+           "a_en": "Five (5)",
            "note": "",
+           "note_en": "",
            "n": 5
           },
           {
            "type": "phrase",
            "t": "Six",
            "p": "سيكس",
+           "p_en": "siks",
            "a": "ستة",
+           "a_en": "Six (6)",
            "note": "",
+           "note_en": "",
            "n": 6
           },
           {
            "type": "phrase",
            "t": "Seven",
            "p": "سيفن",
+           "p_en": "SEV-en",
            "a": "سبعة",
+           "a_en": "Seven (7)",
            "note": "",
+           "note_en": "",
            "n": 7
           },
           {
            "type": "phrase",
            "t": "Eight",
            "p": "إيت",
+           "p_en": "ayt",
            "a": "ثمانية",
+           "a_en": "Eight (8)",
            "note": "الـ gh صامتة.",
+           "note_en": "The 'gh' is silent.",
            "n": 8
           },
           {
            "type": "phrase",
            "t": "Nine",
            "p": "ناين",
+           "p_en": "nyn",
            "a": "تسعة",
+           "a_en": "Nine (9)",
            "note": "",
+           "note_en": "",
            "n": 9
           },
           {
            "type": "phrase",
            "t": "Ten",
            "p": "تِن",
+           "p_en": "ten",
            "a": "عشرة",
+           "a_en": "Ten (10)",
            "note": "",
+           "note_en": "",
            "n": 10
           },
           {
            "type": "quiz",
            "q": "ما معنى Seven؟",
+           "q_en": "What number is Seven?",
            "opts": [
             "٥",
             "٧",
             "٩"
            ],
+           "opts_en": [
+            "5",
+            "7",
+            "9"
+           ],
            "ans": 1,
-           "why": "Seven = ٧."
+           "why": "Seven = ٧.",
+           "why_en": "Seven = 7."
           },
           {
            "type": "quiz",
            "q": "ما معنى Nine؟",
+           "q_en": "What number is Nine?",
            "opts": [
             "٦",
             "٨",
             "٩"
            ],
+           "opts_en": [
+            "6",
+            "8",
+            "9"
+           ],
            "ans": 2,
-           "why": "Nine = ٩. لا تخلطها مع Five."
+           "why": "Nine = ٩. لا تخلطها مع Five.",
+           "why_en": "Nine = 9. Don't mix it up with Five."
           },
           {
            "type": "build",
            "prompt": "رتّب الجملة: \"رقمي خمسة\"",
+           "prompt_en": "Build the sentence: \"My number is five\"",
            "answer": "My number is five",
            "extra": [
             "four",
@@ -933,13 +1288,20 @@
           {
            "type": "quiz",
            "q": "أيهما يعني \"ستة\"؟",
+           "q_en": "Which one means \"6\"?",
            "opts": [
             "Six",
             "Seven",
             "Three"
            ],
+           "opts_en": [
+            "Six",
+            "Seven",
+            "Three"
+           ],
            "ans": 0,
-           "why": "Six = ٦."
+           "why": "Six = ٦.",
+           "why_en": "Six = 6."
           }
          ]
         }
@@ -950,193 +1312,280 @@
     {
      "id": "de",
      "name": "الألمانية",
+     "name_en": "German",
      "native": "Deutsch",
      "badge": "DE",
      "color": "#d97706",
      "speech": "de-DE",
      "desc": "نطق واضح وقواعد منظمة، من أول يوم.",
+     "desc_en": "Clear pronunciation and structured rules from day one.",
      "units": [
       {
        "id": "basics",
        "title": "الوحدة ١: البداية",
+       "title_en": "Unit 1: Getting Started",
        "lessons": [
         {
          "id": "sounds",
          "title": "أصوات الألمانية",
+         "title_en": "German Sounds",
          "desc": "الحروف اللي بتفرق في النطق.",
+         "desc_en": "Letters that make a difference in pronunciation.",
          "steps": [
           {
            "type": "note",
            "title": "الألمانية بتتقرأ زي ما بتتكتب",
-           "text": "الميزة الحلوة: النطق الألماني منتظم. لما تعرف القواعد القليلة دي، تقدر تقرأ أي كلمة. هنشوف أهم الأصوات المختلفة عن العربي."
+           "title_en": "German is Phonetic",
+           "text": "الميزة الحلوة: النطق الألماني منتظم. لما تعرف القواعد القليلة دي، تقدر تقرأ أي كلمة. هنشوف أهم الأصوات المختلفة عن العربي.",
+           "text_en": "Great news: German spelling is consistent. Once you learn these few rules, you can read almost any word. Let's cover the key sounds."
           },
           {
            "type": "phrase",
            "t": "Wasser",
            "p": "فاسر",
+           "p_en": "VAH-ser",
            "a": "ماء",
-           "note": "حرف W في الألمانية بيتنطق \"ف\" وليس \"و\"."
+           "a_en": "Water",
+           "note": "حرف W في الألمانية بيتنطق \"ف\" وليس \"و\".",
+           "note_en": "The letter W in German is pronounced like an English 'V'."
           },
           {
            "type": "phrase",
            "t": "Zeit",
            "p": "تسايت",
+           "p_en": "tsyt",
            "a": "وقت",
-           "note": "حرف Z بيتنطق \"تس\"."
+           "a_en": "Time",
+           "note": "حرف Z بيتنطق \"تس\".",
+           "note_en": "The letter Z is pronounced 'ts' (like in 'cats')."
           },
           {
            "type": "phrase",
            "t": "ich",
            "p": "إش",
+           "p_en": "ikh (soft)",
            "a": "أنا",
-           "note": "الـ ch بعد i و e صوت ناعم قريب من \"ش\" خفيفة."
+           "a_en": "I",
+           "note": "الـ ch بعد i و e صوت ناعم قريب من \"ش\" خفيفة.",
+           "note_en": "After i and e, 'ch' is a soft hissing sound."
           },
           {
            "type": "phrase",
            "t": "acht",
            "p": "آخت",
+           "p_en": "akht",
            "a": "ثمانية",
-           "note": "الـ ch بعد a و o و u صوت خشن من الحلق زي \"خ\"."
+           "a_en": "Eight",
+           "note": "الـ ch بعد a و o و u صوت خشن من الحلق زي \"خ\".",
+           "note_en": "After a, o, and u, 'ch' is a throaty sound like 'kh'."
           },
           {
            "type": "phrase",
            "t": "Straße",
            "p": "شْتراسه",
+           "p_en": "SHTRAH-seh",
            "a": "شارع",
-           "note": "حرف ß بيتنطق \"س\" مطولة. و st في أول الكلمة بتتنطق \"شت\"."
+           "a_en": "Street",
+           "note": "حرف ß بيتنطق \"س\" مطولة. و st في أول الكلمة بتتنطق \"شت\".",
+           "note_en": "The letter ß is pronounced like a sharp 'ss'. At the start of a word, 'st' sounds like 'sht'."
           },
           {
            "type": "phrase",
            "t": "schön",
            "p": "شُون",
+           "p_en": "shurn",
            "a": "جميل",
-           "note": "الـ ö بين \"و\" و \"ي\": شكّل شفايفك للـ \"و\" وانطق \"ي\"."
+           "a_en": "Beautiful / Nice",
+           "note": "الـ ö بين \"و\" و \"ي\": شكّل شفايفك للـ \"و\" وانطق \"ي\".",
+           "note_en": "For ö, round your lips as if saying 'o' while pronouncing 'e'."
           },
           {
            "type": "phrase",
            "t": "Mutter",
            "p": "موتر",
+           "p_en": "MOO-ter",
            "a": "أم",
-           "note": "الـ u العادية بتتنطق \"و\" قصيرة."
+           "a_en": "Mother",
+           "note": "الـ u العادية بتتنطق \"و\" قصيرة.",
+           "note_en": "A regular 'u' sounds like 'oo' in 'book'."
           },
           {
            "type": "phrase",
            "t": "über",
            "p": "أوبر",
+           "p_en": "OO-ber",
            "a": "فوق / عن",
-           "note": "الـ ü: شفايفك للـ \"و\" وانطق \"ي\". مش موجودة في العربي."
+           "a_en": "Over / About",
+           "note": "الـ ü: شفايفك للـ \"و\" وانطق \"ي\". مش موجودة في العربي.",
+           "note_en": "For ü, round your lips for 'oo' while saying 'ee'."
           },
           {
            "type": "phrase",
            "t": "Ei",
            "p": "آي",
+           "p_en": "eye",
            "a": "بيضة",
-           "note": "الحروف ei بتتنطق \"آي\". أما ie فبتتنطق \"ي\" طويلة (زي Liebe: ليبه)."
+           "a_en": "Egg",
+           "note": "الحروف ei بتتنطق \"آي\". أما ie فبتتنطق \"ي\" طويلة (زي Liebe: ليبه).",
+           "note_en": "'ei' sounds like 'eye'. By contrast, 'ie' sounds like a long 'ee' (as in Liebe)."
           },
           {
            "type": "quiz",
            "q": "كيف تُنطق W في Wasser؟",
+           "q_en": "How is W pronounced in Wasser?",
            "opts": [
             "و",
             "ف",
             "ب"
            ],
+           "opts_en": [
+            "W",
+            "V",
+            "B"
+           ],
            "ans": 1,
-           "why": "W في الألمانية = ف."
+           "why": "W في الألمانية = ف.",
+           "why_en": "In German, W is pronounced like V."
           },
           {
            "type": "quiz",
            "q": "كيف تُنطق Z في Zeit؟",
+           "q_en": "How is Z pronounced in Zeit?",
            "opts": [
             "ز",
             "تس",
             "س"
            ],
+           "opts_en": [
+            "Z",
+            "TS",
+            "S"
+           ],
            "ans": 1,
-           "why": "Z = تس."
+           "why": "Z = تس.",
+           "why_en": "Z sounds like 'ts'."
           },
           {
            "type": "quiz",
            "q": "كيف تُنطق \"ei\" في Ei؟",
+           "q_en": "How is \"ei\" pronounced in Ei?",
            "opts": [
             "إي",
             "آي",
             "أو"
            ],
+           "opts_en": [
+            "ee",
+            "eye",
+            "oh"
+           ],
            "ans": 1,
-           "why": "ei = آي، و ie = ي."
+           "why": "ei = آي، و ie = ي.",
+           "why_en": "'ei' = eye, while 'ie' = ee."
           }
          ]
         },
         {
          "id": "greetings",
          "title": "التحيات",
+         "title_en": "Greetings",
          "desc": "سلّم بالألماني بشكل صحيح.",
+         "desc_en": "Greet people properly in German.",
          "steps": [
           {
            "type": "note",
            "title": "التحيات",
-           "text": "في ألمانيا الناس بتحب الوضوح: في تحية للصبح، وللنهار، وللمساء. وكلها بتبدأ بـ Guten (جيد)."
+           "title_en": "Greetings",
+           "text": "في ألمانيا الناس بتحب الوضوح: في تحية للصبح، وللنهار، وللمساء. وكلها بتبدأ بـ Guten (جيد).",
+           "text_en": "German greetings match the time of day: morning, daytime, and evening — all starting with Guten (good)."
           },
           {
            "type": "phrase",
            "t": "Hallo",
            "p": "هالو",
+           "p_en": "HAH-loh",
            "a": "مرحباً",
-           "note": "غير رسمية ومناسبة تقريباً في كل مكان."
+           "a_en": "Hello",
+           "note": "غير رسمية ومناسبة تقريباً في كل مكان.",
+           "note_en": "Informal and works almost everywhere."
           },
           {
            "type": "phrase",
            "t": "Guten Morgen",
            "p": "غُوتن مورغن",
+           "p_en": "GOO-ten MOR-gen",
            "a": "صباح الخير",
-           "note": "للصبح لحد الضهر تقريباً."
+           "a_en": "Good morning",
+           "note": "للصبح لحد الضهر تقريباً.",
+           "note_en": "Used in the morning until around noon."
           },
           {
            "type": "phrase",
            "t": "Guten Tag",
            "p": "غُوتن تاغ",
+           "p_en": "GOO-ten tahk",
            "a": "طاب يومك / مرحباً",
-           "note": "تحية رسمية نوعاً ما، من الصبح للمساء."
+           "a_en": "Good day / Hello",
+           "note": "تحية رسمية نوعاً ما، من الصبح للمساء.",
+           "note_en": "Polite greeting used throughout the day."
           },
           {
            "type": "phrase",
            "t": "Guten Abend",
            "p": "غُوتن آبند",
+           "p_en": "GOO-ten AH-bent",
            "a": "مساء الخير",
-           "note": "من المساء تقريباً."
+           "a_en": "Good evening",
+           "note": "من المساء تقريباً.",
+           "note_en": "Used in the evening."
           },
           {
            "type": "phrase",
            "t": "Gute Nacht",
            "p": "غُوته ناخت",
+           "p_en": "GOO-teh nakht",
            "a": "تصبح على خير",
-           "note": "قبل النوم فقط."
+           "a_en": "Good night",
+           "note": "قبل النوم فقط.",
+           "note_en": "Only said before going to sleep."
           },
           {
            "type": "quiz",
            "q": "بتدخل مكتب في الصبح بدري. أنسب تحية؟",
+           "q_en": "You walk into an office early in the morning. Best greeting?",
            "opts": [
             "Gute Nacht",
             "Guten Morgen",
             "Guten Abend"
            ],
+           "opts_en": [
+            "Gute Nacht",
+            "Guten Morgen",
+            "Guten Abend"
+           ],
            "ans": 1,
-           "why": "Guten Morgen = صباح الخير."
+           "why": "Guten Morgen = صباح الخير.",
+           "why_en": "Guten Morgen = Good morning."
           },
           {
            "type": "phrase",
            "t": "Wie geht's?",
            "p": "في غيتس؟",
+           "p_en": "vee gayts?",
            "a": "كيف الحال؟",
-           "note": "اختصار Wie geht es dir؟ للأصحاب. للرسمي: Wie geht es Ihnen?"
+           "a_en": "How's it going?",
+           "note": "اختصار Wie geht es dir؟ للأصحاب. للرسمي: Wie geht es Ihnen?",
+           "note_en": "Short for 'Wie geht es dir?' (casual). Formal: 'Wie geht es Ihnen?'"
           },
           {
            "type": "phrase",
            "t": "Gut, danke",
            "p": "غوت، دانكه",
+           "p_en": "goot, DAHN-keh",
            "a": "بخير، شكراً",
-           "note": "وتقدر تكمل: Und dir؟ (وأنت؟)"
+           "a_en": "Good, thanks",
+           "note": "وتقدر تكمل: Und dir؟ (وأنت؟)",
+           "note_en": "You can follow up with: Und dir? (And you?)"
           },
           {
            "type": "dialog",
@@ -1144,23 +1593,27 @@
             [
              "A",
              "Hallo! Wie geht's?",
-             "مرحباً! كيف الحال؟"
+             "مرحباً! كيف الحال؟",
+             "Hello! How's it going?"
             ],
             [
              "B",
              "Gut, danke. Und dir?",
-             "بخير شكراً. وأنت؟"
+             "بخير شكراً. وأنت؟",
+             "Good, thanks. And you?"
             ],
             [
              "A",
              "Auch gut, danke!",
-             "أنا أيضاً بخير، شكراً!"
+             "أنا أيضاً بخير، شكراً!",
+             "Also good, thanks!"
             ]
            ]
           },
           {
            "type": "build",
            "prompt": "رتّب الجملة: \"بخير، شكراً\"",
+           "prompt_en": "Build the phrase: \"Good, thanks\"",
            "answer": "Gut danke",
            "extra": [
             "Hallo",
@@ -1171,103 +1624,150 @@
            "type": "phrase",
            "t": "Tschüss",
            "p": "تشوس",
+           "p_en": "choos",
            "a": "مع السلامة",
-           "note": "وداع غير رسمي. الـ ü زي ما اتعلمنا."
+           "a_en": "Bye",
+           "note": "وداع غير رسمي. الـ ü زي ما اتعلمنا.",
+           "note_en": "Casual goodbye."
           },
           {
            "type": "phrase",
            "t": "Auf Wiedersehen",
            "p": "آوف فيدرزين",
+           "p_en": "owf VEE-der-zayn",
            "a": "إلى اللقاء",
-           "note": "وداع رسمي."
+           "a_en": "Goodbye (formal)",
+           "note": "وداع رسمي.",
+           "note_en": "Formal goodbye."
           },
           {
            "type": "phrase",
            "t": "Bis später",
            "p": "بيس شبيتر",
+           "p_en": "bis SHPAY-ter",
            "a": "أراك لاحقاً",
-           "note": "لما هتقابله تاني قريب."
+           "a_en": "See you later",
+           "note": "لما هتقابله تاني قريب.",
+           "note_en": "When you'll see someone again soon."
           },
           {
            "type": "quiz",
            "q": "أي وداع يناسب مقابلة عمل؟",
+           "q_en": "Which farewell fits a job interview?",
            "opts": [
             "Tschüss",
             "Auf Wiedersehen",
             "Hallo"
            ],
+           "opts_en": [
+            "Tschüss",
+            "Auf Wiedersehen",
+            "Hallo"
+           ],
            "ans": 1,
-           "why": "Auf Wiedersehen هو الرسمي."
+           "why": "Auf Wiedersehen هو الرسمي.",
+           "why_en": "Auf Wiedersehen is the formal farewell."
           }
          ]
         },
         {
          "id": "introductions",
          "title": "التعريف بنفسك",
+         "title_en": "Introducing Yourself",
          "desc": "اسمك وبلدك وشغلك بالألماني.",
+         "desc_en": "Your name, country, and job in German.",
          "steps": [
           {
            "type": "note",
            "title": "du أم Sie؟",
-           "text": "في الألمانية في \"أنت\" للأصحاب والأطفال (du)، و \"حضرتك\" للرسمي (Sie). في الدرس ده هنستخدم du غالباً. وأي سؤال أو جملة بنقولها للغريب الكبير بنغيّر فيها للـ Sie."
+           "title_en": "du or Sie?",
+           "text": "في الألمانية في \"أنت\" للأصحاب والأطفال (du)، و \"حضرتك\" للرسمي (Sie). في الدرس ده هنستخدم du غالباً. وأي سؤال أو جملة بنقولها للغريب الكبير بنغيّر فيها للـ Sie.",
+           "text_en": "German has informal 'du' (for friends and kids) and formal 'Sie' (for strangers or professional settings). We'll mostly use 'du' in this lesson."
           },
           {
            "type": "phrase",
            "t": "Wie heißt du?",
            "p": "في هايست دو؟",
+           "p_en": "vee hyst doo?",
            "a": "ما اسمك؟",
-           "note": "heißt من الفعل heißen (يُسمّى)."
+           "a_en": "What is your name?",
+           "note": "heißt من الفعل heißen (يُسمّى).",
+           "note_en": "'heißt' comes from the verb heißen (to be called)."
           },
           {
            "type": "phrase",
            "t": "Ich heiße Mohamed",
            "p": "إش هايسه محمد",
+           "p_en": "ikh HY-seh Mohamed",
            "a": "اسمي محمد",
-           "note": "بدّل الاسم باسمك."
+           "a_en": "My name is Mohamed",
+           "note": "بدّل الاسم باسمك.",
+           "note_en": "Replace Mohamed with your own name."
           },
           {
            "type": "phrase",
            "t": "Freut mich",
            "p": "فرويت ميش",
+           "p_en": "froyt mikh",
            "a": "تشرفت",
-           "note": "ترد بنفس الكلمة: Freut mich auch."
+           "a_en": "Nice to meet you",
+           "note": "ترد بنفس الكلمة: Freut mich auch.",
+           "note_en": "Reply with: Freut mich auch (Nice to meet you too)."
           },
           {
            "type": "note",
            "title": "الفعل sein",
-           "text": "ich bin = أنا\ndu bist = أنت\ner / sie ist = هو / هي\n\nمثال: Ich bin Ali. Sie ist Sara."
+           "title_en": "The Verb 'sein' (to be)",
+           "text": "ich bin = أنا\ndu bist = أنت\ner / sie ist = هو / هي\n\nمثال: Ich bin Ali. Sie ist Sara.",
+           "text_en": "ich bin = I am\ndu bist = you are\ner / sie ist = he / she is\n\nExample: Ich bin Ali. Sie ist Sara."
           },
           {
            "type": "quiz",
            "q": "اختر الصحيح:",
+           "q_en": "Choose the correct sentence:",
            "opts": [
             "Ich ist Ali",
             "Ich bin Ali",
             "Ich bist Ali"
            ],
+           "opts_en": [
+            "Ich ist Ali",
+            "Ich bin Ali",
+            "Ich bist Ali"
+           ],
            "ans": 1,
-           "why": "مع ich نقول bin."
+           "why": "مع ich نقول bin.",
+           "why_en": "With 'ich', use 'bin'."
           },
           {
            "type": "phrase",
            "t": "Woher kommst du?",
            "p": "فوهير كومست دو؟",
+           "p_en": "voh-HAIR komst doo?",
            "a": "من أين أنت؟",
-           "note": "woher = من أين، kommst = تأتي."
+           "a_en": "Where are you from?",
+           "note": "woher = من أين، kommst = تأتي.",
+           "note_en": "woher = where from, kommst = come."
           },
           {
            "type": "phrase",
            "t": "Ich komme aus Ägypten",
            "p": "إش كومه آوس إيغيبتن",
+           "p_en": "ikh KOM-eh ows eh-GIP-ten",
            "a": "أنا من مصر",
-           "note": "aus = من. الـ ä قريبة من \"إ\" طويلة."
+           "a_en": "I come from Egypt",
+           "note": "aus = من. الـ ä قريبة من \"إ\" طويلة.",
+           "note_en": "aus = from. ä sounds like 'eh'."
           },
           {
            "type": "phrase",
            "t": "Ich bin Ingenieur",
            "p": "إش بين إنجينيور",
+           "p_en": "ikh bin in-zheh-NYUR",
            "a": "أنا مهندس",
-           "note": "للمؤنث: Ingenieurin."
+           "a_en": "I am an engineer",
+           "note": "للمؤنث: Ingenieurin.",
+           "note_en": "Feminine form: Ingenieurin."
           },
           {
            "type": "dialog",
@@ -1275,33 +1775,39 @@
             [
              "A",
              "Hallo! Wie heißt du?",
-             "مرحباً! ما اسمك؟"
+             "مرحباً! ما اسمك؟",
+             "Hello! What's your name?"
             ],
             [
              "B",
              "Ich heiße Ali. Und du?",
-             "اسمي علي. وأنت؟"
+             "اسمي علي. وأنت؟",
+             "My name is Ali. And you?"
             ],
             [
              "A",
              "Ich heiße Sara. Freut mich!",
-             "اسمي سارة. تشرفت!"
+             "اسمي سارة. تشرفت!",
+             "My name is Sara. Nice to meet you!"
             ],
             [
              "B",
              "Freut mich auch. Woher kommst du?",
-             "وأنا أيضاً. من أين أنت؟"
+             "وأنا أيضاً. من أين أنت؟",
+             "Nice to meet you too. Where are you from?"
             ],
             [
              "A",
              "Ich komme aus Ägypten.",
-             "أنا من مصر."
+             "أنا من مصر.",
+             "I come from Egypt."
             ]
            ]
           },
           {
            "type": "build",
            "prompt": "رتّب الجملة: \"اسمي علي\"",
+           "prompt_en": "Build the sentence: \"My name is Ali\"",
            "answer": "Ich heiße Ali",
            "extra": [
             "bin",
@@ -1311,6 +1817,7 @@
           {
            "type": "build",
            "prompt": "رتّب الجملة: \"أنا من مصر\"",
+           "prompt_en": "Build the sentence: \"I come from Egypt\"",
            "answer": "Ich komme aus Ägypten",
            "extra": [
             "bist",
@@ -1320,157 +1827,229 @@
           {
            "type": "quiz",
            "q": "معنى \"Woher kommst du؟\"",
+           "q_en": "What does \"Woher kommst du?\" mean?",
            "opts": [
             "ما اسمك؟",
             "من أين أنت؟",
             "كيف حالك؟"
            ],
+           "opts_en": [
+            "What is your name?",
+            "Where are you from?",
+            "How are you?"
+           ],
            "ans": 1,
-           "why": "woher = من أين."
+           "why": "woher = من أين.",
+           "why_en": "woher = where from."
           }
          ]
         },
         {
          "id": "numbers",
          "title": "الأرقام من ٠ إلى ١٠",
+         "title_en": "Numbers 0 to 10",
          "desc": "عدّ بالألماني.",
+         "desc_en": "Count in German.",
          "steps": [
           {
            "type": "note",
            "title": "الأرقام",
-           "text": "الأرقام الألمانية سهلة في النطق لو افتكرت القواعد: Z = تس، W = ف، ei = آي، ie = ي."
+           "title_en": "Numbers",
+           "text": "الأرقام الألمانية سهلة في النطق لو افتكرت القواعد: Z = تس، W = ف، ei = آي، ie = ي.",
+           "text_en": "German numbers are easy to pronounce if you remember the rules: Z = ts, W = v, ei = eye, ie = ee."
           },
           {
            "type": "phrase",
            "t": "null",
            "p": "نُول",
+           "p_en": "nool",
            "a": "صفر",
+           "a_en": "Zero (0)",
            "note": "",
+           "note_en": "",
            "n": 0
           },
           {
            "type": "phrase",
            "t": "eins",
            "p": "آينس",
+           "p_en": "yns",
            "a": "واحد",
+           "a_en": "One (1)",
            "note": "",
+           "note_en": "",
            "n": 1
           },
           {
            "type": "phrase",
            "t": "zwei",
            "p": "تسفاي",
+           "p_en": "tsvy",
            "a": "اثنان",
+           "a_en": "Two (2)",
            "note": "Z = تس، و ei = آي.",
+           "note_en": "Z = ts, and ei = eye.",
            "n": 2
           },
           {
            "type": "phrase",
            "t": "drei",
            "p": "درآي",
+           "p_en": "dry",
            "a": "ثلاثة",
+           "a_en": "Three (3)",
            "note": "",
+           "note_en": "",
            "n": 3
           },
           {
            "type": "quiz",
            "q": "كم عدد النقط في \"zwei\"؟",
+           "q_en": "How many dots are in \"zwei\"?",
            "opts": [
             "١",
             "٢",
             "٣"
            ],
+           "opts_en": [
+            "1",
+            "2",
+            "3"
+           ],
            "ans": 1,
-           "why": "zwei = ٢."
+           "why": "zwei = ٢.",
+           "why_en": "zwei = 2."
           },
           {
            "type": "phrase",
            "t": "vier",
            "p": "فير",
+           "p_en": "feer",
            "a": "أربعة",
+           "a_en": "Four (4)",
            "note": "V في الألمانية غالباً بتتنطق \"ف\".",
+           "note_en": "V in German is usually pronounced like 'f'.",
            "n": 4
           },
           {
            "type": "phrase",
            "t": "fünf",
            "p": "فونف",
+           "p_en": "fuenf",
            "a": "خمسة",
+           "a_en": "Five (5)",
            "note": "ü زي ما اتعلمنا.",
+           "note_en": "Uses the ü sound we learned earlier.",
            "n": 5
           },
           {
            "type": "phrase",
            "t": "sechs",
            "p": "زيكس",
+           "p_en": "zeks",
            "a": "ستة",
+           "a_en": "Six (6)",
            "note": "S قبل حرف صوتي = ز، وهنا بتتنطق ز.",
+           "note_en": "S before a vowel sounds like 'z'.",
            "n": 6
           },
           {
            "type": "phrase",
            "t": "sieben",
            "p": "زيبن",
+           "p_en": "ZEE-ben",
            "a": "سبعة",
+           "a_en": "Seven (7)",
            "note": "",
+           "note_en": "",
            "n": 7
           },
           {
            "type": "phrase",
            "t": "acht",
            "p": "آخت",
+           "p_en": "akht",
            "a": "ثمانية",
+           "a_en": "Eight (8)",
            "note": "ch خشنة بعد a.",
+           "note_en": "Hard 'ch' after a.",
            "n": 8
           },
           {
            "type": "phrase",
            "t": "neun",
            "p": "نوين",
+           "p_en": "noyn",
            "a": "تسعة",
+           "a_en": "Nine (9)",
            "note": "eu = وي.",
+           "note_en": "eu sounds like 'oy'.",
            "n": 9
           },
           {
            "type": "phrase",
            "t": "zehn",
            "p": "تسين",
+           "p_en": "tsayn",
            "a": "عشرة",
+           "a_en": "Ten (10)",
            "note": "",
+           "note_en": "",
            "n": 10
           },
           {
            "type": "quiz",
            "q": "ما معنى sieben؟",
+           "q_en": "What number is sieben?",
            "opts": [
             "٦",
             "٧",
             "٩"
            ],
+           "opts_en": [
+            "6",
+            "7",
+            "9"
+           ],
            "ans": 1,
-           "why": "sieben = ٧، و sechs = ٦."
+           "why": "sieben = ٧، و sechs = ٦.",
+           "why_en": "sieben = 7, and sechs = 6."
           },
           {
            "type": "quiz",
            "q": "ما معنى neun؟",
+           "q_en": "What number is neun?",
            "opts": [
             "٩",
             "١٠",
             "٠"
            ],
+           "opts_en": [
+            "9",
+            "10",
+            "0"
+           ],
            "ans": 0,
-           "why": "neun = ٩، و zehn = ١٠."
+           "why": "neun = ٩، و zehn = ١٠.",
+           "why_en": "neun = 9, and zehn = 10."
           },
           {
            "type": "quiz",
            "q": "أيهما يعني \"أربعة\"؟",
+           "q_en": "Which one means \"4\"?",
            "opts": [
             "vier",
             "fünf",
             "drei"
            ],
+           "opts_en": [
+            "vier",
+            "fünf",
+            "drei"
+           ],
            "ans": 0,
-           "why": "vier = ٤."
+           "why": "vier = ٤.",
+           "why_en": "vier = 4."
           }
          ]
         }
@@ -1481,12 +2060,14 @@
     {
      "id": "fr",
      "name": "الفرنسية",
+     "name_en": "French",
      "native": "Français",
      "badge": "FR",
      "color": "#7c3aed",
      "speech": "fr-FR",
      "soon": true,
      "desc": "قريباً.",
+     "desc_en": "Coming soon.",
      "units": []
     }
    ]

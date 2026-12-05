@@ -1,19 +1,19 @@
 {% extends "courses/base.html" %}
-{% block title %}{{ course.name }}{% endblock %}
+{% block title %}{{ course_name }}{% endblock %}
 {% block shell %}
 <div class="body">
   {% include "courses/_tree.html" %}
   <main class="sheet sheet--page">
     <div class="lesson-head">
-      <div class="crumb"><a href="{% url 'home' %}">الرئيسية</a><span>/</span><a href="{{ section.get_absolute_url }}">{{ section.name }}</a><span>/</span><span>{{ course.name }}</span></div>
+      <div class="crumb"><a href="{% url 'home' %}">{{ ui.home_crumb }}</a><span>/</span><a href="{{ section.get_absolute_url }}">{{ section_name }}</a><span>/</span><span>{{ course_name }}</span></div>
       <div class="lesson-head__row">
         <div class="grow">
-          <h1 class="title">{{ course.name }}</h1>
-          <p class="subtitle">{{ course.description }}</p>
+          <h1 class="title">{{ course_name }}</h1>
+          <p class="subtitle">{{ course_desc }}</p>
         </div>
         <div class="tags">
-          <span class="tag tag--sand">▤ {{ total }} درس</span>
-          <span class="tag tag--mint">✓ <b class="done-n">0</b> مكتمل</span>
+          <span class="tag tag--sand">▤ {{ total }} {{ ui.lesson_unit }}</span>
+          <span class="tag tag--mint">✓ <b class="done-n">0</b> {{ ui.done_label }}</span>
         </div>
       </div>
     </div>
@@ -21,22 +21,22 @@
     <div data-keys="{% for u in units %}{% for l in u.lessons %}{{ l.key }}{% if not forloop.last or not forloop.parentloop.last %},{% endif %}{% endfor %}{% endfor %}">
       {% for u in units %}
       <section class="unit">
-        <h3>{{ u.unit.title }}</h3>
+        <h3>{{ u.title }}</h3>
         <div class="lessons">
           {% for l in u.lessons %}
           <a class="lesson-row" href="{{ l.obj.get_absolute_url }}" data-key="{{ l.key }}">
             <span class="num">{{ forloop.counter }}</span>
-            <span class="t"><b>{{ l.obj.title }}</b><small>{{ l.obj.description }} · {{ l.steps }} خطوة</small></span>
-            <span class="go">ابدأ ←</span>
+            <span class="t"><b>{{ l.title }}</b><small>{{ l.desc }} · {{ l.steps }} {{ ui.step_unit }}</small></span>
+            <span class="go">{{ ui.start_cta }} <span aria-hidden="true">{{ ui.start_arrow }}</span></span>
           </a>
           {% endfor %}
         </div>
       </section>
       {% empty %}
-      <p style="color:var(--muted)">مفيش دروس منشورة في الكورس ده لسه.</p>
+      <p style="color:var(--muted)">{{ ui.no_lessons }}</p>
       {% endfor %}
     </div>
-    <div class="foot">{% if user.is_staff %}<a href="/admin/">لوحة التحكم</a> · {% endif %}كل درس بيتحفظ تقدّمه في المتصفح.</div>
+    <div class="foot">{% if user.is_staff %}<a href="/admin/">{{ ui.admin_title }}</a> · {% endif %}{{ ui.course_foot }}</div>
   </main>
 </div>
 {% endblock %}

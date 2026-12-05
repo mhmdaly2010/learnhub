@@ -1,19 +1,19 @@
 {% extends "courses/base.html" %}
-{% block title %}منصة التعلّم التفاعلي{% endblock %}
+{% block title %}{{ ui.home_title }}{% endblock %}
 {% block shell %}
 <div class="body">
   {% include "courses/_tree.html" %}
   <main class="sheet sheet--page">
     <div class="lesson-head">
-      <div class="crumb"><span>الرئيسية</span></div>
+      <div class="crumb"><span>{{ ui.home_crumb }}</span></div>
       <div class="lesson-head__row">
         <div class="grow">
-          <h1 class="title">اتعلّم بالخطوة، بالعربي</h1>
-          <p class="subtitle">كل درس رحلة قصيرة: شرح، رسم متحرك تمشي فيه إطار بإطار، وأسئلة تختبر نفسك — والتقدّم بيتحفظ لوحده.</p>
+          <h1 class="title">{{ ui.home_heading }}</h1>
+          <p class="subtitle">{{ ui.home_sub }}</p>
         </div>
         <div class="tags">
-          <span class="tag tag--sand">▤ {{ tree.total }} درس</span>
-          <span class="tag tag--mint">✓ <span id="done-total-3">0</span> مكتمل</span>
+          <span class="tag tag--sand">▤ {{ tree.total }} {{ ui.lesson_unit }}</span>
+          <span class="tag tag--mint">✓ <span id="done-total-3">0</span> {{ ui.done_label }}</span>
         </div>
       </div>
     </div>
@@ -22,20 +22,20 @@
       {% for s in sections %}
       <a class="card cardlink" href="{{ s.obj.get_absolute_url }}" data-keys="{{ s.keys }}">
         <span class="ico" style="--c:{{ s.color }}">{{ forloop.counter }}</span>
-        <b>{{ s.obj.name }}</b>
-        <span class="d">{{ s.obj.description }}</span>
-        <div class="meta-row"><span>{{ s.count }} درس · <b class="done-n">0</b> مكتمل</span><span class="pct">0%</span></div>
+        <b>{{ s.name }}</b>
+        <span class="d">{{ s.desc }}</span>
+        <div class="meta-row"><span>{{ s.count }} {{ ui.lesson_unit }} · <b class="done-n">0</b> {{ ui.done_label }}</span><span class="pct">0%</span></div>
         <div class="bar"><i></i></div>
       </a>
       {% empty %}
       <div class="card" style="padding:18px">
-        <b>مفيش أقسام لسه.</b>
-        <p style="color:var(--muted);margin:6px 0 0">ضيف قسم من <a href="/admin/courses/section/add/" style="text-decoration:underline">لوحة التحكم</a>، أو ارفع ملف JSON من صفحة الأقسام.</p>
+        <b>{{ ui.no_sections }}</b>
+        <p style="color:var(--muted);margin:6px 0 0">{{ ui.no_sections_pre }} <a href="/admin/courses/section/add/" style="text-decoration:underline">{{ ui.admin_title }}</a>{{ ui.no_sections_post }}</p>
       </div>
       {% endfor %}
     </div>
 
-    <div class="foot">المحتوى بيتحدّث باستمرار.{% if user.is_staff %} <a href="/admin/">لوحة التحكم</a>{% endif %}</div>
+    <div class="foot">{{ ui.home_foot }}{% if user.is_staff %} <a href="/admin/">{{ ui.admin_title }}</a>{% endif %}</div>
   </main>
 </div>
 {% endblock %}

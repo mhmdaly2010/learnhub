@@ -26,12 +26,60 @@
   const N = steps.length;
   const exercises = D.steps.filter((s) => s.type === 'quiz' || s.type === 'build').length;
   const rtl = root.getAttribute('dir') === 'rtl';
+  const i18nEl = $('ui-i18n');
+  const T = Object.assign({
+    lang: 'ar',
+    chapters: {
+      problem: ['المشكلة', 'red'], idea: ['الفكرة', 'violet'], technique: ['التقنية', 'blue'], solution: ['الحل', 'green'],
+      review: ['مراجعة', 'amber'], warn: ['تحذير', 'red'], recap: ['ملخص', 'ink'], sand: ['شرح', 'sand'],
+    },
+    short: { note: 'شرح', phrase: 'عبارة', dialog: 'حوار', diagram: 'رسم', code: 'كود', quiz: 'سؤال', build: 'تركيب', summary: 'ملخص' },
+    railCount: 'خطوة {i} من {n}',
+    hud: { step: 'الخطوة', progress: 'التقدّم', motion: 'الحركة', hop: 'قفزة', exercises: 'تمارين', status: 'الحالة', done: 'خلصت', paused: 'موقوف', running: 'جاري' },
+    you: 'أنت',
+    phraseKicker: 'عبارة',
+    listen: 'اسمع النطق',
+    dialogKicker: 'حوار',
+    codeKicker: 'كود',
+    output: 'الناتج',
+    quizKicker: 'اختار إجابة',
+    quizOk: '✓ صح. ',
+    quizBad: '✗ مش صح، جرّب تاني.',
+    buildKicker: 'رتّب الجملة',
+    check: 'تحقق',
+    buildOk: '✓ تمام! الجملة: ',
+    buildBad: '✗ الترتيب مش مظبوط، جرّب تاني.',
+    summaryTitle: 'خلصت الدرس',
+    firstTry: 'إجابات صح من أول مرة',
+    score: 'النتيجة',
+    nextLesson: 'الدرس التالي: ',
+    backToCourse: 'رجوع للكورس',
+    guideDefaults: {
+      note: 'فكرة', phrase: 'العبارة', dialog: 'حوار قصير', diagram: 'الرسم', code: 'كود',
+      quiz: 'سؤال', quizOk: 'إجابة صحيحة.', quizTip: 'الإجابة الصح اتسجلت في تقدّمك.', quizPrompt: 'اختار الإجابة اللي تشوفها صح من المسرح.',
+      build: 'رتّب الجملة', buildDone: 'الجملة اتظبطت: ', buildPrompt: 'اضغط الكلمات بالترتيب من المسرح.',
+      summarySub: '{title} — {n} خطوة خلصت.', summaryNext: 'الدرس التالي: {next}', summaryBack: 'ارجع للكورس تختار درس تاني.',
+    },
+    calloutTitles: { warn: 'خد بالك', tip: 'ملاحظة', insight: 'فكرة أساسية', next: 'الجاي' },
+    whatChanged: 'إيه اللي اتغيّر',
+    stepPrefix: 'خطوة',
+    next: 'التالي',
+    done: 'خلصت',
+    nextPrefix: 'التالي: ',
+    prev: 'السابق',
+    hint: '<kbd dir="ltr">←</kbd><kbd dir="ltr">→</kbd> خطوة · <kbd dir="ltr">R</kbd> إعادة · <kbd dir="ltr">Space</kbd> إيقاف',
+    pause: 'إيقاف',
+    play: 'تشغيل',
+    voiceHead: 'الصوت',
+    voiceEmpty: 'مفيش أصوات متاحة على الجهاز ده.',
+    voiceNote: 'مفيش صوت عربي متثبّت على جهازك. ضيف صوت عربي من إعدادات النظام عشان القراءة تطلع بالعربي.',
+    readAloud: 'قراءة بصوت عالي',
+    chooseVoice: 'اختيار الصوت',
+    voiceFallbackLang: 'ar-SA',
+  }, i18nEl ? JSON.parse(i18nEl.textContent || '{}') : {});
 
-  const CHAPTERS = {
-    problem: ['المشكلة', 'red'], idea: ['الفكرة', 'violet'], technique: ['التقنية', 'blue'], solution: ['الحل', 'green'],
-    review: ['مراجعة', 'amber'], warn: ['تحذير', 'red'], recap: ['ملخص', 'ink'], sand: ['شرح', 'sand'],
-  };
-  const SHORT = { note: 'شرح', phrase: 'عبارة', dialog: 'حوار', diagram: 'رسم', code: 'كود', quiz: 'سؤال', build: 'تركيب', summary: 'ملخص' };
+  const CHAPTERS = T.chapters;
+  const SHORT = T.short;
 
   function chapterOf(st, i) {
     if (st.chapter && CHAPTERS[st.chapter]) return CHAPTERS[st.chapter];
@@ -58,7 +106,7 @@
     rail.style.setProperty('--n', N);
     rail.parentElement.style.setProperty('--n', N);
     rail.innerHTML = steps.map((st, k) => {
-      const label = st.type === 'summary' ? 'ملخص' : (st.title || st.q || st.prompt || st.t || SHORT[st.type] || '').toString();
+      const label = st.type === 'summary' ? SHORT.summary : (st.title || st.q || st.prompt || st.t || SHORT[st.type] || '').toString();
       const short = label.length > 22 ? label.slice(0, 21) + '…' : label;
       return `<li data-step="${k}"><button type="button" data-step="${k}" title="${esc(label)}"><span class="timeline__dot">${k + 1}</span><span class="timeline__label">${esc(short)}</span></button></li>`;
     }).join('');
@@ -67,7 +115,7 @@
     tight(); window.addEventListener('resize', tight);
   }
   function paintRail() {
-    $('rail-count').textContent = `خطوة ${L.i + 1} من ${N}`;
+    $('rail-count').textContent = T.railCount.replace('{i}', L.i + 1).replace('{n}', N);
     rail.querySelectorAll('li').forEach((el, k) => {
       el.classList.toggle('is-current', k === L.i);
       el.classList.toggle('is-done', k < L.i);
@@ -85,14 +133,14 @@
       cells = st.metrics.map((m) => [m[0], m[1], 'good', 'signal']);
     } else {
       const doneEx = Object.keys(L.answered).filter((k) => L.answered[k] === 'ok').length;
-      cells.push(['الخطوة', `${L.i + 1} / ${N}`, '', 'list']);
-      cells.push(['التقدّم', `${Math.round((L.i / (N - 1)) * 100)}%`, finished ? 'good' : '', 'signal']);
+      cells.push([T.hud.step, `${L.i + 1} / ${N}`, '', 'list']);
+      cells.push([T.hud.progress, `${Math.round((L.i / (N - 1)) * 100)}%`, finished ? 'good' : '', 'signal']);
       if (L.scene && st.type === 'diagram') {
         const inf = L.scene.info();
-        cells.push(['الحركة', `${Math.max(0, (inf.hl || []).length - 1)} قفزة`, '', 'bolt']);
+        cells.push([T.hud.motion, `${Math.max(0, (inf.hl || []).length - 1)} ${T.hud.hop}`, '', 'bolt']);
       }
-      if (exercises) cells.push(['تمارين', `${doneEx} / ${exercises}`, doneEx === exercises ? 'good' : doneEx ? 'warn' : '', 'check']);
-      cells.push(['الحالة', finished ? 'خلصت' : L.paused ? 'موقوف' : 'جاري', finished ? 'good' : L.paused ? 'warn' : '', 'clock']);
+      if (exercises) cells.push([T.hud.exercises, `${doneEx} / ${exercises}`, doneEx === exercises ? 'good' : doneEx ? 'warn' : '', 'check']);
+      cells.push([T.hud.status, finished ? T.hud.done : L.paused ? T.hud.paused : T.hud.running, finished ? 'good' : L.paused ? 'warn' : '', 'clock']);
     }
     hud.innerHTML = cells.map((c, k) => {
       const changed = L.hudPrev[k] !== undefined && L.hudPrev[k] !== c[1];
@@ -114,7 +162,7 @@
     } else if (diagStep) {
       L.scene = window.IsoScene(canvas, { nodes: diagStep.nodes, frames: [{ hl: [], text: '' }], static: true, title: diagStep.title, onZoom: onZoom });
     } else {
-      L.scene = window.IsoScene(canvas, { nodes: ['أنت', D.lesson.course], kinds: ['laptop', 'window'], frames: [{ hl: [], text: '' }], static: true, title: D.title, onZoom: onZoom });
+      L.scene = window.IsoScene(canvas, { nodes: [T.you, D.lesson.course], kinds: ['laptop', 'window'], frames: [{ hl: [], text: '' }], static: true, title: D.title, onZoom: onZoom });
     }
     L.sceneKey = key;
     return true;
@@ -128,31 +176,31 @@
   function stagePhrase(st) {
     const dots = st.n ? `<div class="dots">${Array.from({ length: st.n }, (_, k) => `<i style="animation-delay:${k * 60}ms"></i>`).join('')}</div>` : '';
     const canSpeak = 'speechSynthesis' in window;
-    cardWrap(`<div class="stepcard"><div class="kicker">عبارة</div>
+    cardWrap(`<div class="stepcard"><div class="kicker">${esc(T.phraseKicker)}</div>
       <div class="bigphrase" dir="${/[\u0600-\u06FF]/.test(st.t || '') ? 'rtl' : 'ltr'}">${esc(st.t)}</div>
       ${st.p ? `<div class="pron">${esc(st.p)}</div>` : ''}${st.a ? `<div class="mean">${esc(st.a)}</div>` : ''}${dots}
-      ${canSpeak ? `<div class="say"><button class="btn" data-say="${esc(st.t)}" type="button">${ic('speak', 14)} اسمع النطق</button></div>` : ''}</div>`);
+      ${canSpeak ? `<div class="say"><button class="btn" data-say="${esc(st.t)}" type="button">${ic('speak', 14)} ${esc(T.listen)}</button></div>` : ''}</div>`);
   }
   function stageDialog(st) {
     const upto = sub();
     const lines = (st.lines || []).slice(0, upto);
-    cardWrap(`<div class="stepcard"><div class="kicker">حوار · <span dir="ltr">${upto} / ${(st.lines || []).length}</span></div>
+    cardWrap(`<div class="stepcard"><div class="kicker">${esc(T.dialogKicker)} · <span dir="ltr">${upto} / ${(st.lines || []).length}</span></div>
       <div class="chat">${lines.map((ln) => `<div class="bubble ${ln[0] === 'B' ? 'b' : ''}"><div class="tx" dir="auto">${esc(ln[1])}</div>${ln[2] ? `<div class="tr">${esc(ln[2])}</div>` : ''}</div>`).join('')}</div></div>`);
   }
   function stageCode(st) {
-    cardWrap(`<div class="stepcard" style="width:min(680px,100%)"><div class="kicker">كود</div>${st.title ? `<h3>${esc(st.title)}</h3>` : ''}
-      <pre class="codeblock">${esc(st.code)}</pre>${st.out ? `<div class="code-lbl">الناتج</div><pre class="codeblock out">${esc(st.out)}</pre>` : ''}</div>`);
+    cardWrap(`<div class="stepcard" style="width:min(680px,100%)"><div class="kicker">${esc(T.codeKicker)}</div>${st.title ? `<h3>${esc(st.title)}</h3>` : ''}
+      <pre class="codeblock">${esc(st.code)}</pre>${st.out ? `<div class="code-lbl">${esc(T.output)}</div><pre class="codeblock out">${esc(st.out)}</pre>` : ''}</div>`);
   }
   function stageQuiz(st) {
     const picked = L.picked[L.i] || [];
     const ok = L.answered[L.i] === 'ok';
     const ltr = !/[\u0600-\u06FF]/.test((st.opts || []).join(''));
-    cardWrap(`<div class="stepcard"><div class="kicker">اختار إجابة</div><h3>${esc(st.q)}</h3>
+    cardWrap(`<div class="stepcard"><div class="kicker">${esc(T.quizKicker)}</div><h3>${esc(st.q)}</h3>
       <div class="opts">${(st.opts || []).map((o, k) => {
         const cls = picked.indexOf(k) >= 0 ? (k === st.ans ? 'right' : 'wrong') : '';
         return `<button class="opt ${ltr ? 'ltr ' : ''}${cls}" data-opt="${k}" type="button" ${ok ? 'disabled' : ''}>${esc(o)}</button>`;
       }).join('')}</div>
-      ${ok ? `<div class="fb ok">✓ صح. ${esc(st.why || '')}</div>` : picked.length ? `<div class="fb bad">✗ مش صح، جرّب تاني.</div>` : ''}</div>`);
+      ${ok ? `<div class="fb ok">${esc(T.quizOk)}${esc(st.why || '')}</div>` : picked.length ? `<div class="fb bad">${esc(T.quizBad)}</div>` : ''}</div>`);
   }
   function wordsOf(st) { return String(st.answer || '').split(/\s+/).filter(Boolean).concat((st.extra || []).filter(Boolean)); }
   function shuffle(arr, seed) {
@@ -165,51 +213,52 @@
     L.built[L.i] = L.built[L.i] || [];
     const cur = L.built[L.i];
     const ok = L.answered[L.i] === 'ok';
-    cardWrap(`<div class="stepcard"><div class="kicker">رتّب الجملة</div><h3>${esc(st.prompt)}</h3>
+    cardWrap(`<div class="stepcard"><div class="kicker">${esc(T.buildKicker)}</div><h3>${esc(st.prompt)}</h3>
       <div class="build-ans">${cur.map((w, k) => `<button class="chip" data-unbuild="${k}" type="button">${esc(words[w])}</button>`).join('')}</div>
       <div class="bank">${words.map((w, k) => `<button class="chip ${cur.indexOf(k) >= 0 ? 'used' : ''}" data-build="${k}" type="button">${esc(w)}</button>`).join('')}</div>
-      ${ok ? `<div class="fb ok">✓ تمام! الجملة: ${esc(st.answer)}</div>` : `<div class="say"><button class="btn btn--green" data-check="1" type="button">تحقق</button></div>`}
-      ${L.tried[L.i] && !ok ? `<div class="fb bad">✗ الترتيب مش مظبوط، جرّب تاني.</div>` : ''}</div>`);
+      ${ok ? `<div class="fb ok">${esc(T.buildOk)}${esc(st.answer)}</div>` : `<div class="say"><button class="btn btn--green" data-check="1" type="button">${esc(T.check)}</button></div>`}
+      ${L.tried[L.i] && !ok ? `<div class="fb bad">${esc(T.buildBad)}</div>` : ''}</div>`);
   }
   function stageSummary() {
     const phrases = D.steps.filter((s) => s.type === 'phrase');
     const pct = exercises ? Math.round((L.score / exercises) * 100) : 100;
     const review = phrases.length ? `<div class="review">${phrases.map((p) => `<div><span>${esc(p.a)}</span><b dir="auto">${esc(p.t)}</b></div>`).join('')}</div>` : '';
     cardWrap(`<div class="stepcard summary-card"><div class="trophy" aria-hidden="true"><svg width="54" height="54" viewBox="0 0 54 54" fill="none"><circle cx="27" cy="27" r="22" fill="var(--green-tile)" stroke="var(--ink)" stroke-width="2"/><path d="m18 27.5 6.5 6.5L37 21" stroke="var(--ink)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-      <h3>خلصت الدرس</h3>
-      ${exercises ? `<div class="score-row"><div class="score-pill">إجابات صح من أول مرة<b dir="ltr">${L.score} / ${exercises}</b></div><div class="score-pill">النتيجة<b dir="ltr">${pct}%</b></div></div>` : ''}
-      ${review}<div class="summary-actions">${D.next ? `<a class="btn btn--green btn--wide" href="${esc(D.next.url)}">الدرس التالي: ${esc(D.next.title)}</a>` : ''}<a class="btn btn--wide" href="${esc(D.courseUrl)}">رجوع للكورس</a></div></div>`);
+      <h3>${esc(T.summaryTitle)}</h3>
+      ${exercises ? `<div class="score-row"><div class="score-pill">${esc(T.firstTry)}<b dir="ltr">${L.score} / ${exercises}</b></div><div class="score-pill">${esc(T.score)}<b dir="ltr">${pct}%</b></div></div>` : ''}
+      ${review}<div class="summary-actions">${D.next ? `<a class="btn btn--green btn--wide" href="${esc(D.next.url)}">${esc(T.nextLesson)}${esc(D.next.title)}</a>` : ''}<a class="btn btn--wide" href="${esc(D.courseUrl)}">${esc(T.backToCourse)}</a></div></div>`);
   }
 
   /* ---------- لوحة الشرح ---------- */
   function guideModel(st) {
     let title = st.title || '', paras = [], callout = st.callout || null, changes = st.changes || null;
     const split = (t) => String(t || '').split(/\n+/).map((x) => x.trim()).filter(Boolean);
-    if (st.type === 'note') { title = st.title || 'فكرة'; paras = split(st.text); }
-    else if (st.type === 'phrase') { title = 'العبارة'; paras = split(st.a); if (st.note && !callout) callout = { kind: 'tip', text: st.note }; }
-    else if (st.type === 'dialog') { title = 'حوار قصير'; const cur = (st.lines || [])[sub() - 1]; if (cur) paras = [cur[1], cur[2] || ''].filter(Boolean); }
+    const gd = T.guideDefaults;
+    if (st.type === 'note') { title = st.title || gd.note; paras = split(st.text); }
+    else if (st.type === 'phrase') { title = gd.phrase; paras = split(st.a); if (st.note && !callout) callout = { kind: 'tip', text: st.note }; }
+    else if (st.type === 'dialog') { title = gd.dialog; const cur = (st.lines || [])[sub() - 1]; if (cur) paras = [cur[1], cur[2] || ''].filter(Boolean); }
     else if (st.type === 'diagram') {
-      title = st.title || 'الرسم';
+      title = st.title || gd.diagram;
       const f = (st.frames || [])[sub() - 1] || {};
       paras = split(f.text);
       if (!changes && L.scene) {
         const inf = L.scene.info(), nm = (i) => (st.nodes || [])[i];
         const ch = [];
         (inf.added || []).forEach((i) => ch.push(['+', nm(i)]));
-        (inf.moved || []).forEach((m) => ch.push(['~', `${nm(m[0])} ← ${nm(m[1])}`.replace('←', '→')]));
+        (inf.moved || []).forEach((m) => ch.push(['~', `${nm(m[0])} → ${nm(m[1])}`]));
         if (ch.length) changes = ch;
       }
-    } else if (st.type === 'code') { title = st.title || 'كود'; paras = split(st.text); }
+    } else if (st.type === 'code') { title = st.title || gd.code; paras = split(st.text); }
     else if (st.type === 'quiz') {
-      title = st.q || 'سؤال';
-      if (L.answered[L.i] === 'ok') { paras = split(st.why || 'إجابة صحيحة.'); if (!callout) callout = { kind: 'tip', text: 'الإجابة الصح اتسجلت في تقدّمك.' }; }
-      else paras = ['اختار الإجابة اللي تشوفها صح من المسرح.'];
+      title = st.q || gd.quiz;
+      if (L.answered[L.i] === 'ok') { paras = split(st.why || gd.quizOk); if (!callout) callout = { kind: 'tip', text: gd.quizTip }; }
+      else paras = [gd.quizPrompt];
     } else if (st.type === 'build') {
-      title = st.prompt || 'رتّب الجملة';
-      paras = [L.answered[L.i] === 'ok' ? 'الجملة اتظبطت: ' + st.answer : 'اضغط الكلمات بالترتيب من المسرح.'];
+      title = st.prompt || gd.build;
+      paras = [L.answered[L.i] === 'ok' ? gd.buildDone + st.answer : gd.buildPrompt];
     } else if (st.type === 'summary') {
-      title = 'خلصت الدرس'; paras = [`${D.title} — ${N - 1} خطوة خلصت.`];
-      callout = { kind: 'next', text: D.next ? `الدرس التالي: ${D.next.title}` : 'ارجع للكورس تختار درس تاني.' };
+      title = T.summaryTitle; paras = [gd.summarySub.replace('{title}', D.title).replace('{n}', N - 1)];
+      callout = { kind: 'next', text: D.next ? gd.summaryNext.replace('{next}', D.next.title) : gd.summaryBack };
     }
     return { title, paras, callout, changes };
   }
@@ -224,20 +273,20 @@
     const atEnd = multi ? sub() >= subMax(st) : true;
     const nextStep = steps[L.i + 1];
     let nextLabel;
-    if (multi && !atEnd) nextLabel = 'التالي';
-    else if (!nextStep) nextLabel = 'خلصت';
-    else nextLabel = 'التالي: ' + (nextStep.type === 'summary' ? 'ملخص' : (nextStep.title || nextStep.q || nextStep.prompt || nextStep.t || SHORT[nextStep.type]));
+    if (multi && !atEnd) nextLabel = T.next;
+    else if (!nextStep) nextLabel = T.done;
+    else nextLabel = T.nextPrefix + (nextStep.type === 'summary' ? SHORT.summary : (nextStep.title || nextStep.q || nextStep.prompt || nextStep.t || SHORT[nextStep.type]));
     const icons = { warn: 'warn', tip: 'bulb', insight: 'sparkle', next: 'arrow-right' };
-    const titles = { warn: 'خد بالك', tip: 'ملاحظة', insight: 'فكرة أساسية', next: 'الجاي' };
+    const titles = T.calloutTitles;
     const co = m.callout ? `<div class="callout callout--${m.callout.kind || 'insight'}" data-read><span class="callout__icon">${ic(icons[m.callout.kind] || 'sparkle', 15)}</span><div><div class="callout__title">${titles[m.callout.kind] || titles.insight}</div><p>${rich(m.callout.text)}</p></div></div>` : '';
-    const ch = m.changes && m.changes.length ? `<div class="changes"><div class="eyebrow">إيه اللي اتغيّر</div><ul>${m.changes.map((c) => `<li class="chg chg--${c[0] === '+' ? 'add' : c[0] === '-' ? 'del' : 'mod'}"><b>${c[0] === '+' ? '+' : c[0] === '-' ? '−' : '~'}</b><span>${rich(c[1])}</span></li>`).join('')}</ul></div>` : '';
+    const ch = m.changes && m.changes.length ? `<div class="changes"><div class="eyebrow">${esc(T.whatChanged)}</div><ul>${m.changes.map((c) => `<li class="chg chg--${c[0] === '+' ? 'add' : c[0] === '-' ? 'del' : 'mod'}"><b>${c[0] === '+' ? '+' : c[0] === '-' ? '−' : '~'}</b><span>${rich(c[1])}</span></li>`).join('')}</ul></div>` : '';
     const long = nextLabel.length > 22;
     const wasContent = guide.querySelector('.guide__content');
     guide.innerHTML = `
       <div class="guide__meta">
-        <span class="eyebrow">خطوة <span dir="ltr">${L.i + 1} / ${N}</span></span>
+        <span class="eyebrow">${esc(T.stepPrefix)} <span dir="ltr">${L.i + 1} / ${N}</span></span>
         <span class="guide__meta-end">
-          ${canTTS ? `<span class="speak${speakOn ? ' is-on' : ''}"><button class="speak__btn${speakOn ? ' is-on' : ''}" type="button" data-speak aria-pressed="${speakOn}" aria-label="قراءة بصوت عالي">${ic('speak', 14)}</button><button class="speak__voice" type="button" data-voice aria-expanded="false" aria-label="اختيار الصوت">${ic('chev-down', 10, 'speak__chev')}</button><div class="voice-menu" id="voice-menu"></div></span>` : ''}
+          ${canTTS ? `<span class="speak${speakOn ? ' is-on' : ''}"><button class="speak__btn${speakOn ? ' is-on' : ''}" type="button" data-speak aria-pressed="${speakOn}" aria-label="${esc(T.readAloud)}">${ic('speak', 14)}</button><button class="speak__voice" type="button" data-voice aria-expanded="false" aria-label="${esc(T.chooseVoice)}">${ic('chev-down', 10, 'speak__chev')}</button><div class="voice-menu" id="voice-menu"></div></span>` : ''}
           <span class="chapter chapter--${chapCol} is-in" style="--slide:${slide}px">${esc(chapName)}</span>
         </span>
       </div>
@@ -247,10 +296,10 @@
         ${co}${ch}
       </div>
       <div class="guide__nav">
-        <button class="btn-ghost" id="back" data-prev type="button" ${L.i === 0 && sub() === 1 ? 'disabled' : ''}>${ic('arrow-right', 15, 'i-dir')} السابق</button>
-        <button class="btn-pop btn-next" id="next" data-next type="button" ${L.i === N - 1 ? 'disabled' : ''}><span class="btn-next__label${long ? ' is-long' : ''}">${esc(nextLabel)}</span>${ic('arrow-left', 15, 'i-dir')}</button>
+        <button class="btn-ghost" id="back" data-prev type="button" ${L.i === 0 && sub() === 1 ? 'disabled' : ''}>${ic('arrow-left', 15, 'i-dir')} ${esc(T.prev)}</button>
+        <button class="btn-pop btn-next" id="next" data-next type="button" ${L.i === N - 1 ? 'disabled' : ''}><span class="btn-next__label${long ? ' is-long' : ''}">${esc(nextLabel)}</span>${ic('arrow-right', 15, 'i-dir')}</button>
       </div>
-      <div class="guide__hint"><kbd dir="ltr">←</kbd><kbd dir="ltr">→</kbd> خطوة · <kbd dir="ltr">R</kbd> إعادة · <kbd dir="ltr">Space</kbd> إيقاف</div>`;
+      <div class="guide__hint">${T.hint}</div>`;
     if (wasContent === null) { /* أول رسم */ }
     paintGoals();
     if (speakOn) startSpeak();
@@ -264,10 +313,11 @@
   }
 
   /* ---------- قراءة بصوت عالي مع تظليل ---------- */
+  const voiceRe = T.lang === 'en' ? /^en/i : /^ar/i;
   function voices() { try { return speechSynthesis.getVoices() || []; } catch (e) { return []; } }
   function pickVoice() {
     const vs = voices();
-    return vs.find((v) => v.name === voiceName) || vs.find((v) => /^ar/i.test(v.lang)) || null;
+    return vs.find((v) => v.name === voiceName) || vs.find((v) => voiceRe.test(v.lang)) || null;
   }
   function stopSpeak() {
     speakQ++;
@@ -287,7 +337,7 @@
       const b = blocks[k++];
       blocks.forEach((x) => x.classList.toggle('is-reading', x === b));
       const u = new SpeechSynthesisUtterance(b.textContent);
-      const v = pickVoice(); u.lang = v ? v.lang : 'ar-SA'; if (v) u.voice = v; u.rate = 0.95;
+      const v = pickVoice(); u.lang = v ? v.lang : T.voiceFallbackLang; if (v) u.voice = v; u.rate = 0.95;
       u.onend = next; u.onerror = () => { if (my === speakQ) next(); };
       speechSynthesis.speak(u);
     }
@@ -297,11 +347,11 @@
   function paintVoiceMenu() {
     const m = $('voice-menu'); if (!m) return;
     const vs = voices();
-    const ar = vs.filter((v) => /^ar/i.test(v.lang));
-    const list = ar.length ? ar : vs.slice(0, 12);
+    const matched = vs.filter((v) => voiceRe.test(v.lang));
+    const list = matched.length ? matched : vs.slice(0, 12);
     const cur = pickVoice();
-    m.innerHTML = `<div class="voice-menu__head">الصوت</div>` + (list.length ? list.map((v) => `<button class="voice-menu__item${cur && cur.name === v.name ? ' is-on' : ''}" type="button" data-voice-name="${esc(v.name)}"><span class="voice-menu__tick">${cur && cur.name === v.name ? ic('check', 11) : ''}</span><span class="voice-menu__names"><b>${esc(v.name)}</b><span>${esc(v.lang)}</span></span></button>`).join('') : '<div class="voice-menu__empty">مفيش أصوات متاحة على الجهاز ده.</div>')
-      + (ar.length ? '' : '<div class="voice-menu__note">مفيش صوت عربي متثبّت على جهازك. ضيف صوت عربي من إعدادات النظام عشان القراءة تطلع بالعربي.</div>');
+    m.innerHTML = `<div class="voice-menu__head">${esc(T.voiceHead)}</div>` + (list.length ? list.map((v) => `<button class="voice-menu__item${cur && cur.name === v.name ? ' is-on' : ''}" type="button" data-voice-name="${esc(v.name)}"><span class="voice-menu__tick">${cur && cur.name === v.name ? ic('check', 11) : ''}</span><span class="voice-menu__names"><b>${esc(v.name)}</b><span>${esc(v.lang)}</span></span></button>`).join('') : `<div class="voice-menu__empty">${esc(T.voiceEmpty)}</div>`)
+      + (matched.length ? '' : `<div class="voice-menu__note">${esc(T.voiceNote)}</div>`);
   }
 
   /* ---------- الرسم الكامل ---------- */
@@ -363,7 +413,7 @@
     if (L.scene) (L.paused ? L.scene.pause() : L.scene.play());
     if (speechSynthesis && canTTS) { try { L.paused ? speechSynthesis.pause() : speechSynthesis.resume(); } catch (e) {} guide.classList.toggle('is-paused', L.paused); }
     const b = $('pause-btn');
-    if (b) b.innerHTML = `${ic(L.paused ? 'play' : 'pause', 14)}<span>${L.paused ? 'تشغيل' : 'إيقاف'}</span>`;
+    if (b) b.innerHTML = `${ic(L.paused ? 'play' : 'pause', 14)}<span>${esc(L.paused ? T.play : T.pause)}</span>`;
     paintHud();
   }
 
@@ -392,7 +442,7 @@
     }
     if (t.hasAttribute('data-fit')) { if (L.scene) L.scene.fit(); return; }
     if (t.hasAttribute('data-expand')) { const on = stage.classList.toggle('is-full'); root.classList.toggle('has-full', on); return; }
-    if (t.hasAttribute('data-replay')) { L.paused = false; const b = $('pause-btn'); if (b) b.innerHTML = `${ic('pause', 14)}<span>إيقاف</span>`; if (L.scene) L.scene.replay(); else render(true); paintHud(); return; }
+    if (t.hasAttribute('data-replay')) { L.paused = false; const b = $('pause-btn'); if (b) b.innerHTML = `${ic('pause', 14)}<span>${esc(T.pause)}</span>`; if (L.scene) L.scene.replay(); else render(true); paintHud(); return; }
     if (t.hasAttribute('data-pause')) return togglePause();
     if (t.hasAttribute('data-opt')) {
       const st = steps[L.i], k = +t.getAttribute('data-opt');

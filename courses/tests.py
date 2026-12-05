@@ -151,6 +151,72 @@ class PlatformTests(TestCase):
                   f"/admin/courses/lesson/{Lesson.objects.first().id}/change/", "/admin/courses/step/add/"]:
             self.assertEqual(self.client.get(u).status_code, 200, u)
 
+    def test_language_switch_and_english_pages(self):
+        r = self.client.get("/lang/en/", {"next": "/s/lang/"})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(r["Location"], "/s/lang/")
+        self.assertEqual(r.cookies["ls_lang"].value, "en")
+
+        bad = self.client.get("/lang/en/", {"next": "https://evil.example/phish"})
+        self.assertEqual(bad.status_code, 302)
+        self.assertEqual(bad["Location"], "/")
+
+        sec_page = self.client.get("/s/lang/?lang=en")
+        self.assertContains(sec_page, '<html lang="en" dir="ltr"')
+        self.assertContains(sec_page, "Languages")
+        self.assertContains(sec_page, "Soon")
+
+        crs_page = self.client.get("/s/lang/en/")
+        self.assertContains(crs_page, '<html lang="en" dir="ltr"')
+        self.assertContains(crs_page, "Unit 1: Getting Started")
+        self.assertContains(crs_page, "Start")
+
+        les_page = self.client.get("/s/lang/en/greetings/")
+        self.assertContains(les_page, '<html lang="en" dir="ltr"')
+        self.assertContains(les_page, "Greetings")
+        self.assertContains(les_page, "What will we learn?")
+        self.assertContains(les_page, "Step guide")
+
+        # Fallback to Arabic when an item has no English translation
+        ar_only_sec = Section.objects.create(slug="ar-only", name="قسم عربي فقط")
+        ar_only_crs = Course.objects.create(section=ar_only_sec, slug="ar-c", name="كورس عربي")
+        from .models import Unit
+        ar_only_unit = Unit.objects.create(course=ar_only_crs, title="وحدة عربي")
+        ar_only_les = Lesson.objects.create(unit=ar_only_unit, slug="ar-l", title="درس عربي")
+        Step.objects.create(lesson=ar_only_les, order=0, type="note", title="عنوان عربي", text="نص عربي")
+        fb = self.client.get("/s/ar-only/ar-c/ar-l/?lang=en")
+        self.assertContains(fb, '<html lang="en" dir="ltr"')
+        self.assertContains(fb, "درس عربي")
+        self.assertContains(fb, "عنوان عربي")
+
+    def test_english_api_and_search(self):
+        secs = self.client.get("/api/sections/?lang=en").json()
+        names = [s["name"] for s in secs]
+        self.assertIn("System Design", names)
+        self.assertIn("Languages", names)
+
+        crs = Course.objects.get(slug="en")
+        crs_data = self.client.get(f"/api/courses/{crs.id}/?lang=en").json()
+        self.assertEqual(crs_data["name"], "English")
+        self.assertEqual(crs_data["units"][0]["title"], "Unit 1: Getting Started")
+
+        les = Lesson.objects.get(slug="load-balancer")
+        les_data = self.client.get(f"/api/lessons/{les.id}/?lang=en").json()
+        self.assertEqual(les_data["title"], "Load Balancer")
+        self.assertEqual(les_data["steps"][0]["title"], "The Problem")
+        self.assertEqual(les_data["steps"][1]["nodes"], ["User", "Load Balancer", "Server 1", "Server 2", "Server 3"])
+        self.assertIn("Round Robin", les_data["steps"][1]["frames"][2]["text"])
+
+        sr = self.client.get("/api/search/", {"q": "distribute", "lang": "en"}).json()["results"]
+        self.assertTrue(any(x["title"] == "Load Balancer" for x in sr))
+        sr_ar = self.client.get("/api/search/", {"q": "التحيات", "lang": "en"}).json()["results"]
+        self.assertTrue(any(x["title"] == "Greetings" for x in sr_ar))
+
+        idx = self.client.get("/api/search-index/?lang=en").json()["lessons"]
+        row = [x for x in idx if x["key"] == "sd/sd/load-balancer"][0]
+        self.assertEqual(row["title"], "Load Balancer")
+        self.assertIn("الـ Load Balancer", row["alt"])
+
 
 class ImportTests(TestCase):
     EX = None
@@ -215,3 +281,28 @@ class ImportTests(TestCase):
         self.assertTrue(Lesson.objects.filter(slug="request-response").exists())
         r = self.client.post("/admin/courses/section/import/", {"file": SimpleUploadedFile("x.json", b"{bad")})
         self.assertContains(r, "مش JSON سليم")
+
+    def test_english_import_and_validation(self):
+        from .importer import ImportErrorList, import_data
+        call_command("import_content", str(self.path), verbosity=0)
+        sec = Section.objects.get(slug="web")
+        self.assertEqual(sec.name_en, "Web Development")
+        les = Lesson.objects.get(slug="request-response")
+        self.assertEqual(les.title_en, "Request and Response")
+        diag = les.steps.get(type="diagram")
+        self.assertIn("Browser", diag.diagram_nodes_en)
+        self.assertEqual(diag.frames.first().text_en, "The browser sends a GET request.")
+        quiz = les.steps.get(type="quiz")
+        self.assertEqual(quiz.question_en, "Which method is used to read data?")
+        dlg = les.steps.get(type="dialog")
+        self.assertEqual(dlg.dialog_lines.first().translation_en, "Hi, how are you?")
+
+        bad_nodes = {"sections": [{"id": "x", "name": "x", "courses": [{"id": "c", "name": "c", "units": [{"title": "u", "lessons": [
+            {"id": "l", "title": "t", "steps": [{"type": "diagram", "nodes": ["A", "B"], "nodes_en": ["OnlyOne"], "frames": [{"hl": [0], "text": "x"}]}]}]}]}]}]}
+        with self.assertRaises(ImportErrorList):
+            import_data(bad_nodes)
+
+        bad_opts = {"sections": [{"id": "x", "name": "x", "courses": [{"id": "c", "name": "c", "units": [{"title": "u", "lessons": [
+            {"id": "l", "title": "t", "steps": [{"type": "quiz", "q": "?", "opts": ["a", "b"], "opts_en": ["A"], "ans": 0}]}]}]}]}]}
+        with self.assertRaises(ImportErrorList):
+            import_data(bad_opts)

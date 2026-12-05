@@ -309,7 +309,7 @@
     svg.setAttribute('viewBox', `${f1(VBX)} ${f1(VBY)} ${f1(vw)} ${f1(vh)}`);
     svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
     svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', opts.title || 'رسم توضيحي متحرك');
+    svg.setAttribute('aria-label', opts.title || (document.documentElement.lang === 'en' ? 'Animated diagram' : 'رسم توضيحي متحرك'));
     host.innerHTML = '';
     host.appendChild(svg);
     svg.innerHTML = `<defs>

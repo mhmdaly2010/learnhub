@@ -4,74 +4,97 @@
   {
    "id": "web",
    "name": "تطوير الويب",
+   "name_en": "Web Development",
    "icon": "🌐",
    "desc": "أساسيات بناء مواقع الويب.",
+   "desc_en": "Fundamentals of building websites.",
    "courses": [
     {
      "id": "http",
      "name": "أساسيات HTTP",
+     "name_en": "HTTP Fundamentals",
      "badge": "WEB",
      "color": "#2563eb",
      "desc": "إزاي المتصفح بيكلم السيرفر.",
+     "desc_en": "How the browser talks to the server.",
      "speech": "",
      "units": [
       {
        "title": "الوحدة ١: الطلب والرد",
+       "title_en": "Unit 1: Request & Response",
        "lessons": [
         {
          "id": "request-response",
          "title": "الطلب والرد",
+         "title_en": "Request and Response",
          "desc": "أبسط دورة بين المتصفح والسيرفر.",
+         "desc_en": "The simplest cycle between browser and server.",
          "steps": [
           {
            "type": "note",
            "title": "الفكرة",
-           "text": "المتصفح بيبعت طلب (Request) والسيرفر بيرد برد (Response)."
+           "title_en": "The Idea",
+           "text": "المتصفح بيبعت طلب (Request) والسيرفر بيرد برد (Response).",
+           "text_en": "The browser sends a request and the server sends back a response."
           },
           {
            "type": "diagram",
            "title": "رحلة الطلب",
+           "title_en": "Request Journey",
            "nodes": [
             "المتصفح",
             "السيرفر",
             "قاعدة البيانات"
+           ],
+           "nodes_en": [
+            "Browser",
+            "Server",
+            "Database"
            ],
            "frames": [
             {
              "hl": [
               0
              ],
-             "text": "المتصفح بيبعت طلب GET."
+             "text": "المتصفح بيبعت طلب GET.",
+             "text_en": "The browser sends a GET request."
             },
             {
              "hl": [
               0,
               1
              ],
-             "text": "السيرفر بيستقبل الطلب."
+             "text": "السيرفر بيستقبل الطلب.",
+             "text_en": "The server receives the request."
             },
             {
              "hl": [
               1,
               2
              ],
-             "text": "السيرفر بيسأل قاعدة البيانات."
+             "text": "السيرفر بيسأل قاعدة البيانات.",
+             "text_en": "The server queries the database."
             }
            ]
           },
           {
            "type": "code",
            "title": "طلب بسيط",
-           "code": "GET /index.html HTTP/1.1\\nHost: example.com",
+           "title_en": "A Simple Request",
+           "code": "GET /index.html HTTP/1.1\nHost: example.com",
            "out": "200 OK",
-           "text": "ده شكل الطلب والرد."
+           "text": "ده شكل الطلب والرد.",
+           "text_en": "This is what the request and response look like."
           },
           {
            "type": "phrase",
            "t": "Hello",
            "p": "هيلو",
+           "p_en": "HEH-loh",
            "a": "مرحباً",
-           "note": "مثال لبطاقة عبارة (للكورسات اللغوية، حدد speech مثل en-US)"
+           "a_en": "Hello / Greeting",
+           "note": "مثال لبطاقة عبارة (للكورسات اللغوية، حدد speech مثل en-US)",
+           "note_en": "Example phrase card (for language courses, set speech like en-US)."
           },
           {
            "type": "dialog",
@@ -79,29 +102,39 @@
             [
              "A",
              "Hi, how are you?",
-             "أهلاً، عامل إيه؟"
+             "أهلاً، عامل إيه؟",
+             "Hi, how are you?"
             ],
             [
              "B",
              "Fine, thanks.",
-             "تمام، شكراً."
+             "تمام، شكراً.",
+             "Fine, thanks."
             ]
            ]
           },
           {
            "type": "quiz",
            "q": "أي طريقة بنستخدمها لقراءة بيانات؟",
+           "q_en": "Which method is used to read data?",
            "opts": [
             "POST",
             "GET",
             "DELETE"
            ],
+           "opts_en": [
+            "POST",
+            "GET",
+            "DELETE"
+           ],
            "ans": 1,
-           "why": "GET للقراءة."
+           "why": "GET للقراءة.",
+           "why_en": "GET is for reading."
           },
           {
            "type": "build",
            "prompt": "رتّب: أنا أحب البرمجة",
+           "prompt_en": "Arrange: I love programming",
            "answer": "I love programming",
            "extra": [
             "hate",
