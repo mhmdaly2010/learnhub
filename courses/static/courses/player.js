@@ -520,7 +520,9 @@
       if (my !== speakQ || k >= blocks.length) { if (my === speakQ && sp) sp.classList.remove('is-speaking'); blocks.forEach((b) => b.classList.remove('is-reading')); return; }
       const b = blocks[k++];
       blocks.forEach((x) => x.classList.toggle('is-reading', x === b));
-      const u = new SpeechSynthesisUtterance(b.textContent);
+      const spoken = cleanSay(b.textContent);
+      if (!spoken) { next(); return; }
+      const u = new SpeechSynthesisUtterance(spoken);
       const v = pickVoice(); u.lang = v ? v.lang : T.voiceFallbackLang; if (v) u.voice = v; u.rate = 0.95 * sayRate() / RATES.normal;
       u.onend = next; u.onerror = () => { if (my === speakQ) next(); };
       speechSynthesis.speak(u);
@@ -718,11 +720,13 @@
     }
   });
 
+  /* رموز مش بتتقرا: جمع ومساواة وحسابات وأسهم وشرطات مائلة وعلامات تنسيق. الفاصلة والنقطة وعلامة الاستفهام والتعجب بتفضل عشان الصوت يوقف عندها. */
+  const SAY_STRIP = /[+\uFF0B\uFE62\u207A\u2795\u271A=\u2260\u2248\u2261\uFF1D\u00D7\u00F7\u2716<>\u2264\u2265\uFF1C\uFF1E%\u066A\u2030\u00B1\u00B0\u00A7\u2022\u00B7\u2219\u25CF\u2013\u2014\u2015\u2026\/\\\uFF0F\uFF3C|\uFF5C\u2192\u2190\u2194\u21D2\u21D4\u279C\u00AB\u00BB`~^*#{}\[\]_]/g;
   function cleanSay(text) {
     return String(text || '')
-      .replace(/___/g, ' ')
-      .replace(/[+/|]/g, ' ')
-      .replace(/^[\s\-*#0-9.)(،,]+/, '')
+      .replace(SAY_STRIP, ' ')
+      .replace(/\s+([,.;:!?\u060C\u061B\u061F])/g, '$1')
+      .replace(/^[\s\-,\u060C]+/, '')
       .replace(/\s+/g, ' ')
       .trim();
   }
