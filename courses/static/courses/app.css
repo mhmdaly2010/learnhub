@@ -692,3 +692,19 @@ a.cardlink:hover { transform: translateY(-2px); box-shadow: 2px 3px 0 var(--drop
 .profile-panel { padding: 16px 18px; }
 @media (width <= 860px) { .profile-split { grid-template-columns: 1fr; } }
 @media (width <= 639px) { .acct__name { display: none; } .auth-links .lang__btn { padding: 0 8px; } }
+
+/* ---- حركة الرسم: عدّاد الزمن، الشارات، ذيل الحزمة، تدفّق السهم ---- */
+.meter { transition: opacity .3s; }
+.meter-bg { fill: var(--field-2); stroke: var(--ink); stroke-width: 1.6px; }
+.meter-num { fill: var(--ink); font-weight: 800; font-family: var(--font); font-variant-numeric: tabular-nums; direction: ltr; }
+.meter--good .meter-bg { fill: #d9efd2; stroke: #3f8f4e; } .meter--warn .meter-bg { fill: #fde6c8; stroke: #c27a1e; } .meter--bad .meter-bg { fill: #fde3df; stroke: #c0392b; }
+.badge { transform-box: fill-box; transform-origin: 50% 100%; animation: .45s cubic-bezier(.34,1.56,.64,1) both badge-pop; }
+.badge-bg { fill: var(--field-2); stroke: var(--ink); stroke-width: 1.5px; }
+.badge-txt { fill: var(--ink); font-weight: 800; font-family: var(--font); }
+.badge--good .badge-bg { fill: #d9efd2; stroke: #3f8f4e; } .badge--warn .badge-bg { fill: #fde6c8; stroke: #c27a1e; } .badge--bad .badge-bg { fill: #fde3df; stroke: #c0392b; }
+@keyframes badge-pop { from { opacity: 0; transform: translateY(8px) scale(.8); } to { opacity: 1; transform: none; } }
+.pkt-trail { fill: #f3b47f; pointer-events: none; }
+.link:not(.link--off):not(.link--dashed) { stroke-dasharray: 7 6; animation: link-flow 1s linear infinite; }
+@keyframes link-flow { to { stroke-dashoffset: -26; } }
+.ent.is-on .ent-body { transform: translateY(-7px); }
+.pkt circle { filter: drop-shadow(0 2px 2px rgba(60,40,20,.35)); }

@@ -409,7 +409,16 @@ class Step(models.Model):
             frames = []
             for f in self.frames.all():
                 hl = [int(x) - 1 for x in f.highlight.replace("،", ",").replace(" ", ",").split(",") if x.strip().isdigit()]
-                frames.append({"hl": hl, "text": f.loc("text", lang), "label": f.loc("label", lang)})
+                fr = {"hl": hl, "text": f.loc("text", lang), "label": f.loc("label", lang)}
+                if f.ms is not None:
+                    fr["ms"] = f.ms
+                badge = f.loc("badge", lang)
+                if badge:
+                    fr["badge"] = badge
+                    fr["tone"] = f.badge_tone
+                    if f.badge_node:
+                        fr["badge_at"] = f.badge_node - 1
+                frames.append(fr)
             return {"type": "diagram", "title": self.loc("title", lang), "nodes": nodes, "frames": frames}
         if t == self.CODE:
             return {"type": "code", "title": self.loc("title", lang), "code": self.code, "out": self.output, "text": self.loc("text", lang)}
@@ -493,6 +502,11 @@ class DiagramFrame(models.Model):
     text_en = models.TextField("الشرح (إنجليزي)", blank=True, default="")
     label = models.CharField("تسمية على السهم (اختياري)", max_length=60, blank=True)
     label_en = models.CharField("تسمية على السهم (إنجليزي)", max_length=60, blank=True, default="")
+    ms = models.PositiveIntegerField("زمن الاستجابة بالمللي ثانية (اختياري)", null=True, blank=True, help_text="لو كتبته، العدّاد فوق الرسم بيعدّ من قيمة الخطوة السابقة لحد القيمة دي مع حركة الحزمة.")
+    badge = models.CharField("شارة فوق آخر عنصر مضاء (اختياري)", max_length=40, blank=True, help_text="مثال: Cache miss")
+    badge_en = models.CharField("الشارة (إنجليزي)", max_length=40, blank=True, default="")
+    badge_node = models.PositiveSmallIntegerField("رقم العنصر اللي عليه الشارة (اختياري)", null=True, blank=True, help_text="١ للأول. لو سبته فاضي الشارة بتكون على آخر عنصر مضاء.")
+    badge_tone = models.CharField("لون الشارة", max_length=8, blank=True, default="", choices=[("", "محايد"), ("good", "أخضر (نجاح)"), ("warn", "برتقالي (بطيء)"), ("bad", "أحمر (فشل)")])
 
     class Meta:
         ordering = ["order", "id"]
