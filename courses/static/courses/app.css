@@ -144,7 +144,7 @@ a { color: inherit; }
 .lesson__markbox { display: inline-flex; }
 .lesson__mark { color: #9a9286; margin-inline-end: 11px; }
 .lesson.is-done .lesson__mark { color: #2f8a43; }
-.lesson__title { -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; -webkit-box-orient: vertical; line-height: 1.3; display: -webkit-box; overflow: hidden; }
+.lesson__title { -webkit-line-clamp: 3; line-clamp: 3; overflow-wrap: anywhere; -webkit-box-orient: vertical; line-height: 1.3; display: -webkit-box; overflow: hidden; }
 .lesson.is-current > a { font-weight: 700; background: var(--green); border-color: var(--ink); box-shadow: inset 0 1px 0 var(--a-hi), var(--pop-shadow); }
 .lesson.is-current > a:hover .lesson__title { text-decoration: none; }
 .lesson.is-current .lesson__mark { color: var(--ink); }
@@ -181,7 +181,7 @@ li.is-part > .check { background: linear-gradient(90deg, #cde6ba 50%, var(--fiel
 .crumb { color: var(--ink-2); font-size: 12.5px; font-weight: 500; font-family: var(--ui); }
 .crumb span { color: var(--muted-2); margin: 0 4px; }
 .crumb a { text-decoration: none; }
-.title { white-space: nowrap; text-overflow: ellipsis; letter-spacing: -.015em; min-width: 0; font-size: 30px; font-weight: 800; line-height: 1.2; overflow: hidden; font-family: var(--ui); }
+.title { white-space: normal; overflow-wrap: anywhere; letter-spacing: -.015em; min-width: 0; font-size: 30px; font-weight: 800; line-height: 1.2; overflow: hidden; font-family: var(--ui); -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; display: -webkit-box; }
 .subtitle { white-space: nowrap; text-overflow: ellipsis; color: var(--muted); margin-top: 6px; font-size: 13px; line-height: 1.4; overflow: hidden; font-family: var(--ui); }
 .tags { flex: none; display: flex; gap: 9px; }
 .tag { height: 25px; display: inline-flex; align-items: center; gap: 7px; padding-block: 0; padding-inline: 10px 11px; border: 1.3px solid var(--ink-2); border-radius: 13px; box-shadow: inset 0 1px 0 var(--a-5), 0 1.5px 0 var(--drop-2); font-size: 11.5px; font-weight: 600; font-family: var(--ui); }
@@ -231,7 +231,7 @@ li.is-part > .check { background: linear-gradient(90deg, #cde6ba 50%, var(--fiel
 .timeline__steps button:hover .timeline__dot { background: var(--white); transform: translateY(-1px); }
 .timeline__steps li.is-done .timeline__dot { background: var(--green-tile); border-color: var(--ink-2); }
 .timeline__steps li.is-current .timeline__dot { background: var(--green); border: 1.5px solid var(--ink); box-shadow: 1px 1.5px 0 var(--drop); transform: scale(1.08); }
-.timeline__label { min-height: 2.6em; color: var(--muted); text-align: center; margin-top: 5px; font-size: 11.5px; line-height: 1.3; overflow-wrap: anywhere; font-family: var(--ui); }
+.timeline__label { min-height: 2.6em; color: var(--muted); text-align: center; margin-top: 5px; font-size: 11.5px; line-height: 1.3; overflow-wrap: anywhere; font-family: var(--ui); -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; display: -webkit-box; overflow: hidden; }
 .timeline__steps li.is-done .timeline__label { color: var(--ink-2); }
 .timeline__steps li.is-current .timeline__label { color: var(--ink); font-weight: 700; }
 .timeline.is-tight .timeline__label { visibility: hidden; white-space: nowrap; }
@@ -715,3 +715,22 @@ a.cardlink:hover { transform: translateY(-2px); box-shadow: 2px 3px 0 var(--drop
 .ratectl__b { padding: 3px 11px; border-radius: 999px; border: 1.2px solid var(--line-strong); background: var(--field-2); color: var(--ink-2); font: inherit; cursor: pointer; }
 .ratectl__b:hover { background: var(--green-tile); }
 .ratectl__b.is-on { background: var(--green-tile); border-color: var(--ink-2); color: var(--ink); font-weight: 600; }
+
+/* ---------- كارت "كمّل من هنا" في الرئيسية ---------- */
+.resume { display: flex; align-items: center; gap: 14px; margin: 16px 18px 0; padding: 13px 16px; font-family: var(--ui); }
+.resume__ico { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border: 1.5px solid var(--ink); background: var(--c, var(--green)); color: #fff; border-radius: 9px; box-shadow: 1.5px 2px 0 var(--drop); font-size: 12px; }
+.resume__main { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.resume__main .eyebrow { font-size: 12px; }
+.resume__title { font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
+.resume__meta { color: var(--muted); font-size: 12px; }
+.resume .btn { flex: none; }
+@media (max-width: 640px) { .resume { flex-wrap: wrap; } .resume .btn { width: 100%; justify-content: center; } }
+
+/* ---------- حالة "خلصت من غير تمارين" ---------- */
+.lesson.is-skip .lesson__mark { color: #b0741c; }
+.lesson-row.is-skip .num { background: var(--sand); }
+.summary-card.is-skip .trophy { opacity: .5; }
+.summary-note { display: grid; gap: 4px; max-width: 440px; margin: 12px auto 0; padding: 10px 12px; border: 1.3px solid #c98a2a; background: #fdf3e0; border-radius: 10px; color: #6b4a12; text-align: start; font-size: 12.5px; line-height: 1.6; font-family: var(--ui); }
+.summary-note b { font-size: 13px; }
+:root[data-theme=dark] .summary-note { background: #33280f; border-color: #8a6a2a; color: #f0dcb4; }
+@media (max-width: 900px) { .title { -webkit-line-clamp: 3; line-clamp: 3; } }

@@ -14,6 +14,7 @@
 | `courses/static/courses/player.js` | مشغّل الدروس التفاعلي (خطوة بخطوة) |
 | `courses/static/courses/iso.js` | محرّك الرسومات المتساوية القياس (isometric) المتحركة |
 | `courses/static/courses/progress.js` | التقدّم، الوضع الليلي، شجرة المحتوى، نافذة البحث |
+| `courses/static/courses/lesson-rule.js` | قاعدة إكمال الدرس (لازم التمارين تخلص) في مكان واحد |
 | `courses/api_urls.py` | الـ REST API (قراءة فقط) |
 | `courses/fixtures/v1_content.json` | محتوى النسخة الأولى: 4 أقسام، 13 درس |
 | `courses/tests.py` | اختبارات آلية |
@@ -82,6 +83,8 @@ python manage.py runserver
 - الـ API: http://127.0.0.1:8000/api/
 
 تشغيل الاختبارات: `python manage.py test`
+
+اختبار قاعدة إكمال الدرس (JS): `node --test tests/js/lesson-rule.test.js`
 
 ## إزاي تضيف محتوى من لوحة التحكم
 

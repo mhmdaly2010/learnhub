@@ -13,10 +13,22 @@
         </div>
         <div class="tags">
           <span class="tag tag--sand">▤ {{ tree.total }} {{ ui.lesson_unit }}</span>
-          <span class="tag tag--mint">✓ <span id="done-total-3">0</span> {{ ui.done_label }}</span>
+          <span class="tag tag--mint">✓ <span id="done-total-home">0</span> {{ ui.done_label }}</span>
         </div>
       </div>
     </div>
+
+    {% if resume %}
+    <section class="card resume" id="resume-card" data-cta="{{ ui.resume_cta }}">
+      <span class="resume__ico" style="--c:{{ resume.color|default:'var(--green)' }}" aria-hidden="true">▶</span>
+      <div class="resume__main">
+        <span class="eyebrow">{{ ui.resume_label }}</span>
+        <b class="resume__title" id="resume-title">{{ resume.title }}</b>
+        <span class="resume__meta" id="resume-meta">{{ resume.course }}</span>
+      </div>
+      <a class="btn btn--green" id="resume-cta" href="{{ resume.url }}">{{ resume.cta }}</a>
+    </section>
+    {% endif %}
 
     <div class="grid" style="padding-bottom:18px">
       {% for s in sections %}

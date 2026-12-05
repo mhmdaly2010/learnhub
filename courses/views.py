@@ -234,6 +234,60 @@ def profile_view(request):
     })
 
 
+def _lesson_key(lesson):
+    return f"{lesson.unit.course.section.slug}/{lesson.unit.course.slug}/{lesson.slug}"
+
+
+def _resume_target(user, tree, lang):
+    """الدرس اللي المستخدم يكمّل منه: اللي بعده في ترتيب الشجرة لآخر درس خلّصه، وإلا أول درس لسه ما اتخلصش."""
+    lessons = [
+        dict(l, color=s.get("color") or "")
+        for s in tree["sections"]
+        for c in s["courses"]
+        for u in c["units"]
+        for l in u["lessons"]
+    ]
+    if not lessons:
+        return None
+    done_rows = list(
+        LessonProgress.objects.filter(user=user, lesson__in=accessible_lessons(user))
+        .select_related("lesson__unit__course__section")
+        .order_by("-completed_at", "-id")
+    )
+    done = {_lesson_key(p.lesson) for p in done_rows}
+    start = 0
+    if done_rows:
+        last_key = _lesson_key(done_rows[0].lesson)
+        for i, l in enumerate(lessons):
+            if l["key"] == last_key:
+                start = i + 1
+                break
+    total = len(lessons)
+    for i in range(total):
+        l = lessons[(start + i) % total]
+        if l["key"] not in done:
+            return {
+                "key": l["key"],
+                "title": l["title"],
+                "url": l["url"],
+                "course": l["course"],
+                "color": l["color"],
+                "cta": UI[lang]["resume_start"] if not done else UI[lang]["resume_cta"],
+                "all_done": False,
+            }
+    # كل الدروس خلصت: ارجع لآخر درس بدل ما الكارت يختفي
+    l = lessons[(start - 1) % total] if start else lessons[-1]
+    return {
+        "key": l["key"],
+        "title": l["title"],
+        "url": l["url"],
+        "course": l["course"],
+        "color": l["color"],
+        "cta": UI[lang]["resume_cta"],
+        "all_done": True,
+    }
+
+
 @login_required
 def home(request):
     lang = get_lang(request)
@@ -253,19 +307,14 @@ def home(request):
             "courses": len(courses),
             "color": courses[0].color if courses else "#d6e5f6",
         })
-    first = None
-    for sec in sections:
-        for c in [c for c in sec["obj"].courses.all() if not c.coming_soon]:
-            first = c.published_lessons().first()
-            if first:
-                break
-        if first:
-            break
-    if first:
-        c = first.unit.course
-        return lesson(request, c.section.slug, c.slug, first.slug)
     tree = build_tree(lang=lang, user=request.user)
-    return render(request, "courses/home.html", {"sections": sections, "tree": tree, "nav": "learn"})
+    resume = _resume_target(request.user, tree, lang)
+    return render(request, "courses/home.html", {
+        "sections": sections,
+        "tree": tree,
+        "resume": resume,
+        "nav": "learn",
+    })
 
 
 @login_required

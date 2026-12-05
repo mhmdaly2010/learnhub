@@ -10,11 +10,11 @@
     <header class="lesson-head">
       <div class="crumb"><span class="crumb__sec">{{ section_name }}</span><span>/</span>{{ ui.lesson_word }} {{ data.lesson.index }} {{ ui.of_word }} {{ data.lesson.of }}</div>
       <div class="lesson-head__row">
-        <h1 class="title">{{ lesson_title }}</h1>
+        <h1 class="title" title="{{ lesson_title }}">{{ lesson_title }}</h1>
         <div class="tags">
           <span class="tag tag--sand"><svg class="i" width="13" height="13"><use href="#i-clock"/></svg>{{ data.lesson.minutes }} {{ ui.minutes_unit }}</span>
           <span class="tag tag--mint"><svg class="i" width="13" height="13"><use href="#i-signal"/></svg>{{ data.lesson.level }}</span>
-          <span class="tag tag--violet"><svg class="i" width="13" height="13"><use href="#i-list"/></svg>{{ data.steps|length }} {{ ui.steps_unit }}</span>
+          <span class="tag tag--violet"><svg class="i" width="13" height="13"><use href="#i-list"/></svg>{{ data.steps|length|add:1 }} {{ ui.steps_unit }}</span>
         </div>
       </div>
       <p class="subtitle">{{ lesson_desc }}</p>
@@ -60,5 +60,6 @@
 {% endblock %}
 {% block scripts %}
 <script src="{% static 'courses/iso.js' %}"></script>
+<script src="{% static 'courses/lesson-rule.js' %}"></script>
 <script src="{% static 'courses/player.js' %}"></script>
 {% endblock %}

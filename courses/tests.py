@@ -2,7 +2,8 @@ from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 
-from .models import Course, Lesson, LessonProgress, Section, Step
+from .models import Course, Lesson, LessonProgress, Section, Step, accessible_lessons
+from .views import build_tree
 
 
 class PlatformTests(TestCase):
@@ -32,7 +33,8 @@ class PlatformTests(TestCase):
     def test_pages(self):
         home = self.client.get("/")
         self.assertContains(home, "تصميم الأنظمة")
-        self.assertContains(home, 'id="lesson-data"')  # الرئيسية بتعرض أول درس
+        self.assertContains(home, 'id="resume-card"')  # الرئيسية لوحة فيها "كمّل من هنا"
+        self.assertNotContains(home, 'id="lesson-data"')
         self.assertEqual(self.client.get("/s/lang/").status_code, 200)
         self.assertEqual(self.client.get("/s/sd/", follow=True).status_code, 200)
         r = self.client.get("/s/lang/en/greetings/")
@@ -223,6 +225,68 @@ class PlatformTests(TestCase):
         row = [x for x in idx if x["key"] == "sd/sd/load-balancer"][0]
         self.assertEqual(row["title"], "Load Balancer")
         self.assertIn("الـ Load Balancer", row["alt"])
+
+
+class HomeResumeTests(TestCase):
+    """الرئيسية لوحة تعلّم: كارت "كمّل من هنا" + الأقسام، مش تحويل على أول درس."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_content", verbosity=0)
+        cls.student = get_user_model().objects.create_user("learner", "learner@example.com", "pw12345!x")
+        cls.student.enrolled_courses.set(Course.objects.all())
+
+    def setUp(self):
+        self.client.force_login(self.student)
+
+    def _ordered(self):
+        tree = build_tree(lang="ar", user=self.student)
+        return [l for s in tree["sections"] for c in s["courses"] for u in c["units"] for l in u["lessons"]]
+
+    def _lesson(self, key):
+        for les in accessible_lessons(self.student).select_related("unit__course__section"):
+            if f"{les.unit.course.section.slug}/{les.unit.course.slug}/{les.slug}" == key:
+                return les
+        raise AssertionError(key)
+
+    def _complete(self, key):
+        LessonProgress.objects.create(user=self.student, lesson=self._lesson(key))
+
+    def test_home_is_a_dashboard_not_a_lesson(self):
+        r = self.client.get("/")
+        self.assertEqual(r.status_code, 200)
+        self.assertTemplateUsed(r, "courses/home.html")
+        self.assertContains(r, 'id="resume-card"')
+        self.assertContains(r, 'id="resume-cta"')
+        self.assertContains(r, 'class="grid"')
+        self.assertNotContains(r, 'id="lesson-data"')
+
+    def test_resume_starts_at_the_first_lesson(self):
+        lessons = self._ordered()
+        self.assertGreater(len(lessons), 2)
+        r = self.client.get("/")
+        self.assertContains(r, f'id="resume-cta" href="{lessons[0]["url"]}"')
+
+    def test_resume_moves_to_the_lesson_after_the_last_completed(self):
+        lessons = self._ordered()
+        self._complete(lessons[0]["key"])
+        self._complete(lessons[1]["key"])
+        r = self.client.get("/")
+        self.assertContains(r, f'id="resume-cta" href="{lessons[2]["url"]}"')
+
+    def test_resume_falls_back_to_last_lesson_when_all_done(self):
+        lessons = self._ordered()
+        for l in lessons:
+            self._complete(l["key"])
+        r = self.client.get("/")
+        self.assertContains(r, f'id="resume-cta" href="{lessons[-1]["url"]}"')
+
+    def test_home_without_content_has_no_resume_card(self):
+        self.student.enrolled_courses.clear()
+        r = self.client.get("/")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "مفيش كورسات مسجّلة لحسابك لسه.")
+        self.assertNotContains(r, 'id="resume-card"')
 
 
 class ImportTests(TestCase):

@@ -24,6 +24,8 @@
   }, i18nEl ? JSON.parse(i18nEl.textContent || '{}') : {});
   const readStore = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } };
   const writeStore = (s) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} };
+  const isDone = (rec) => !!(rec && rec.done);
+  const isSkip = (rec) => !!rec && !rec.done && !!rec.skip;
   (function seedServerProgress() {
     const el = $('user-progress');
     if (!el || !uid) return;
@@ -33,7 +35,7 @@
       const store = readStore();
       let changed = false;
       serverKeys.forEach((k) => {
-        if (k && !store[k]) { store[k] = { done: 1, at: Date.now() }; changed = true; }
+        if (k && !isDone(store[k])) { store[k] = { done: 1, at: Date.now() }; changed = true; }
       });
       if (changed) writeStore(store);
     } catch (e) {}
@@ -55,21 +57,28 @@
   /* ---------- التقدّم ---------- */
   function paintProgress() {
     const store = readStore();
-    const total = document.querySelectorAll('.lesson[data-key]').length;
-    const doneAll = Object.keys(store).filter((k) => store[k] && document.querySelector('.lesson[data-key="' + k + '"]')).length;
+    const scope = new Set();
+    document.querySelectorAll('.lesson[data-key]').forEach((el) => scope.add(el.getAttribute('data-key')));
+    document.querySelectorAll('[data-keys]').forEach((el) => (el.getAttribute('data-keys') || '').split(',').forEach((k) => { if (k.trim()) scope.add(k.trim()); }));
+    const total = scope.size;
+    const doneAll = Array.from(scope).filter((k) => isDone(store[k])).length;
     const dt = $('done-total'); if (dt) dt.textContent = String(doneAll);
+    const dth = $('done-total-home'); if (dth) dth.textContent = String(doneAll);
     const bar = $('progress-bar'); if (bar) bar.style.width = (total ? Math.round((doneAll / total) * 100) : 0) + '%';
     document.querySelectorAll('[data-key]').forEach((el) => {
-      const on = !!store[el.getAttribute('data-key')];
+      const rec = store[el.getAttribute('data-key')];
+      const on = isDone(rec);
+      const skip = isSkip(rec);
       el.classList.toggle('is-done', on);
       el.classList.toggle('done', on);
+      el.classList.toggle('is-skip', skip);
       const mk = el.querySelector('.lesson__mark use');
-      if (mk) mk.setAttribute('href', on ? '#i-check' : '#i-file');
+      if (mk) mk.setAttribute('href', on ? '#i-check' : skip ? '#i-clock' : '#i-file');
       const n = el.querySelector('.num'); if (n && on) n.textContent = '✓';
     });
     document.querySelectorAll('[data-keys]').forEach((el) => {
       const keys = (el.getAttribute('data-keys') || '').split(',').map((s) => s.trim()).filter(Boolean);
-      const done = keys.filter((k) => store[k]).length;
+      const done = keys.filter((k) => isDone(store[k])).length;
       const pct = keys.length ? Math.round((done / keys.length) * 100) : 0;
       el.querySelectorAll('.done-n').forEach((n) => { n.textContent = String(done); });
       el.querySelectorAll('.pct').forEach((n) => { n.textContent = pct + '%'; });
@@ -80,9 +89,31 @@
       }
     });
   }
+  /* كارت "كمّل من هنا" في الرئيسية: آخر درس فتحه من المتصفح ده */
+  function paintResume() {
+    const card = $('resume-card');
+    if (!card) return;
+    let last = null;
+    try { last = JSON.parse(localStorage.getItem('ls-last:' + (uid || 'anon')) || 'null'); } catch (e) { last = null; }
+    if (!last || !last.url || last.url.charAt(0) !== '/' || !last.title) return;
+    if (isDone(readStore()[last.key])) return; // الدرس ده خلص: كارت السيرفر بيوجّه للي بعده
+    const title = $('resume-title'); if (title) title.textContent = last.title;
+    const meta = $('resume-meta');
+    if (meta) {
+      const step = last.step ? String(T.resumeStep || '').replace('{n}', last.step) : '';
+      meta.textContent = [last.course, step].filter(Boolean).join(' · ');
+    }
+    const cta = $('resume-cta');
+    if (cta) {
+      cta.setAttribute('href', last.url);
+      const lbl = card.getAttribute('data-cta');
+      if (lbl) cta.textContent = lbl;
+    }
+  }
   window.addEventListener('ls:progress', paintProgress);
   document.addEventListener('DOMContentLoaded', paintProgress);
   paintProgress();
+  paintResume();
 
   /* ---------- التخطيط (desktop / tablet / stack) ---------- */
   function layout() {
@@ -242,7 +273,7 @@
         const l = r.l;
         const f = FOLDERS[si % FOLDERS.length];
         const url = r.kind === 'concept' ? l.url + '#/' + r.c.n : l.url;
-        const done = store[l.key];
+        const done = isDone(store[l.key]);
         if (r.kind === 'lesson') {
           html += `<a class="sx__item${k === sel ? ' is-sel' : ''}" href="${esc(url)}" data-i="${k}">
             <span class="sx__icon"><svg class="folder folder--${f}" width="18" height="18" viewBox="0 0 24 24"><use href="#i-folder"/></svg></span>

@@ -59,11 +59,38 @@
   try { store = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { store = {}; }
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
   const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} return null; };
+  const LAST_KEY = 'ls-last:' + (KEY.indexOf(':') >= 0 ? KEY.split(':').slice(1).join(':') : 'anon');
+  function rememberLast() {
+    try {
+      localStorage.setItem(LAST_KEY, JSON.stringify({
+        key: D.key,
+        title: D.title,
+        course: (D.lesson && D.lesson.course) || '',
+        url: location.pathname + location.search,
+        step: L.i + 1,
+        at: Date.now(),
+      }));
+    } catch (e) {}
+  }
 
   const MODE = D.mode === 'interactive' ? 'interactive' : 'diagram';
   const steps = D.steps.concat([{ type: 'summary' }]);
   const N = steps.length;
-  const exercises = D.steps.filter((s) => ['quiz', 'build', 'gap', 'match'].indexOf(s.type) >= 0).length;
+  const RULE = window.LessonRule || { // القاعدة نفسها في lesson-rule.js
+    exerciseTotal: (list) => (list || []).filter((s) => s && ['quiz', 'build', 'gap', 'match'].indexOf(s.type) >= 0).length,
+    exerciseDone: (answered, list) => Object.keys(answered || {}).filter((k) => answered[k] === 'ok' && list[+k] && ['quiz', 'build', 'gap', 'match'].indexOf(list[+k].type) >= 0).length,
+    isComplete: (total, done) => !total || done >= total,
+    stepLabel: (st, short, typeLabel) => {
+      if (!st) return '';
+      const own = [st.title, st.q, st.prompt].map((v) => (v == null ? '' : String(v).trim())).filter(Boolean)[0];
+      if (own) return own;
+      const word = st.t == null ? '' : String(st.t).trim();
+      const mean = st.a == null ? '' : String(st.a).trim();
+      if (st.type === 'phrase') return short ? (mean || typeLabel || '') : (word && mean ? word + ' (' + mean + ')' : (mean || typeLabel || ''));
+      return word || typeLabel || '';
+    },
+  };
+  const exercises = RULE.exerciseTotal(D.steps);
   const rtl = root.getAttribute('dir') === 'rtl';
   const i18nEl = $('ui-i18n');
   const T = Object.assign({
@@ -107,6 +134,11 @@
     score: 'النتيجة',
     nextLesson: 'الدرس التالي: ',
     backToCourse: 'رجوع للكورس',
+    resumeStep: 'كمّل من الخطوة {n}',
+    skippedTitle: 'خلصت من غير تمارين',
+    skippedNote: 'حليت {done} من {total} تمارين. الدرس مش محسوب مكتمل لحد ما تخلص التمارين.',
+    skippedBack: 'ارجع للتمارين',
+    hudSkip: 'ناقص تمارين',
     guideDefaults: {
       note: 'فكرة', phrase: 'العبارة', dialog: 'حوار قصير', diagram: 'الرسم', code: 'كود',
       quiz: 'سؤال', quizOk: 'إجابة صحيحة.', quizTip: 'الإجابة الصح اتسجلت في تقدّمك.', quizPrompt: 'اختار الإجابة اللي تشوفها صح من المسرح.',
@@ -163,14 +195,17 @@
     if (isExercise(st)) return L.answered[i] === 'ok';
     return true;
   }
+  const exDoneCount = () => RULE.exerciseDone(L.answered, steps);
+  const exercisesDone = () => RULE.isComplete(exercises, exDoneCount());
 
   /* ---------- شريط الخطوات ---------- */
   function buildRail() {
     rail.style.setProperty('--n', N);
     rail.parentElement.style.setProperty('--n', N);
     rail.innerHTML = steps.map((st, k) => {
-      const label = st.type === 'summary' ? SHORT.summary : (st.title || st.q || st.prompt || st.t || SHORT[st.type] || '').toString();
-      const short = label.length > 22 ? label.slice(0, 21) + '…' : label;
+      const typeLabel = SHORT[st.type] || '';
+      const label = RULE.stepLabel(st, false, typeLabel);
+      const short = RULE.stepLabel(st, true, typeLabel) || label;
       return `<li data-step="${k}"><button type="button" data-step="${k}" title="${esc(label)}"><span class="timeline__dot">${k + 1}</span><span class="timeline__label">${esc(short)}</span></button></li>`;
     }).join('');
     const tl = $('timeline');
@@ -204,7 +239,8 @@
         if (inf.ms != null) cells.push([T.hud.time, `${inf.ms} ms`, inf.ms <= 50 ? 'good' : 'warn', 'clock']);
       }
       if (exercises) cells.push([T.hud.exercises, `${doneEx} / ${exercises}`, doneEx === exercises ? 'good' : doneEx ? 'warn' : '', 'check']);
-      cells.push([T.hud.status, finished ? T.hud.done : L.paused ? T.hud.paused : T.hud.running, finished ? 'good' : L.paused ? 'warn' : '', 'clock']);
+      const allEx = exercisesDone();
+      cells.push([T.hud.status, finished ? (allEx ? T.hud.done : T.hudSkip) : L.paused ? T.hud.paused : T.hud.running, finished ? (allEx ? 'good' : 'warn') : L.paused ? 'warn' : '', 'clock']);
     }
     hud.innerHTML = cells.map((c, k) => {
       const changed = L.hudPrev[k] !== undefined && L.hudPrev[k] !== c[1];
@@ -387,11 +423,20 @@
   function stageSummary() {
     const phrases = D.steps.filter((s) => s.type === 'phrase');
     const pct = exercises ? Math.round((L.score / exercises) * 100) : 100;
+    const ex = exDoneCount();
+    const complete = exercisesDone();
     const review = phrases.length ? `<div class="review">${phrases.map((p) => `<div><span>${esc(p.a)}</span><b dir="auto">${esc(p.t)}</b></div>`).join('')}</div>` : '';
-    cardWrap(`<div class="stepcard summary-card"><div class="trophy" aria-hidden="true"><svg width="54" height="54" viewBox="0 0 54 54" fill="none"><circle cx="27" cy="27" r="22" fill="var(--green-tile)" stroke="var(--ink)" stroke-width="2"/><path d="m18 27.5 6.5 6.5L37 21" stroke="var(--ink)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-      <h3>${esc(T.summaryTitle)}</h3>
+    const skipNote = exercises && !complete
+      ? `<div class="summary-note"><b>${esc(T.skippedTitle)}</b><span>${esc(String(T.skippedNote).replace('{done}', ex).replace('{total}', exercises))}</span></div>`
+      : '';
+    const backToEx = exercises && !complete
+      ? `<button class="btn btn--wide" type="button" data-goto-ex>${esc(T.skippedBack)}</button>`
+      : '';
+    cardWrap(`<div class="stepcard summary-card${complete ? '' : ' is-skip'}"><div class="trophy" aria-hidden="true"><svg width="54" height="54" viewBox="0 0 54 54" fill="none"><circle cx="27" cy="27" r="22" fill="var(--green-tile)" stroke="var(--ink)" stroke-width="2"/><path d="m18 27.5 6.5 6.5L37 21" stroke="var(--ink)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <h3>${esc(complete ? T.summaryTitle : T.skippedTitle)}</h3>
       ${exercises ? `<div class="score-row"><div class="score-pill">${esc(T.firstTry)}<b dir="ltr">${L.score} / ${exercises}</b></div><div class="score-pill">${esc(T.score)}<b dir="ltr">${pct}%</b></div></div>` : ''}
-      ${review}<div class="summary-actions">${D.next ? `<a class="btn btn--green btn--wide" href="${esc(D.next.url)}">${esc(T.nextLesson)}${esc(D.next.title)}</a>` : ''}<a class="btn btn--wide" href="${esc(D.courseUrl)}">${esc(T.backToCourse)}</a></div></div>`);
+      ${skipNote}
+      ${review}<div class="summary-actions">${backToEx}${D.next ? `<a class="btn btn--green btn--wide" href="${esc(D.next.url)}">${esc(T.nextLesson)}${esc(D.next.title)}</a>` : ''}<a class="btn btn--wide" href="${esc(D.courseUrl)}">${esc(T.backToCourse)}</a></div></div>`);
   }
 
   /* ---------- لوحة الشرح ---------- */
@@ -441,7 +486,11 @@
       const cur = items[Math.max(0, Math.min(sub(), items.length) - 1)] || [];
       paras = [cur[0] || '', cur[1] || ''].filter(Boolean);
     } else if (st.type === 'summary') {
-      title = T.summaryTitle; paras = [gd.summarySub.replace('{title}', D.title).replace('{n}', N - 1)];
+      const allEx = exercisesDone();
+      title = allEx ? T.summaryTitle : T.skippedTitle;
+      paras = allEx
+        ? [gd.summarySub.replace('{title}', D.title).replace('{n}', N - 1)]
+        : [String(T.skippedNote).replace('{done}', exDoneCount()).replace('{total}', exercises)];
       callout = { kind: 'next', text: D.next ? gd.summaryNext.replace('{next}', D.next.title) : gd.summaryBack };
     }
     return { title, paras, callout, changes };
@@ -459,7 +508,11 @@
     let nextLabel;
     if (multi && !atEnd) nextLabel = T.next;
     else if (!nextStep) nextLabel = T.done;
-    else nextLabel = T.nextPrefix + (nextStep.type === 'summary' ? SHORT.summary : (nextStep.title || nextStep.q || nextStep.prompt || nextStep.t || SHORT[nextStep.type]));
+    else {
+      // اسم الخطوة الجاية؛ لو مفيش اسم الزرار يقول "التالي" وبس (مش null)
+      const stepName = RULE.stepLabel(nextStep, false, SHORT[nextStep.type] || '');
+      nextLabel = stepName ? T.nextPrefix + stepName : T.next;
+    }
     const icons = { warn: 'warn', tip: 'bulb', insight: 'sparkle', next: 'arrow-right' };
     const titles = T.calloutTitles;
     const co = m.callout ? `<div class="callout callout--${m.callout.kind || 'insight'}" data-read><span class="callout__icon">${ic(icons[m.callout.kind] || 'sparkle', 15)}</span><div><div class="callout__title">${titles[m.callout.kind] || titles.insight}</div><p>${rich(m.callout.text)}</p></div></div>` : '';
@@ -569,15 +622,29 @@
     paintHud();
     try { history.replaceState(null, '', location.pathname + location.search + (L.i ? '#/' + (L.i + 1) : '')); } catch (e) {}
     if (L.i >= N - 2) markDone();
+    rememberLast();
   }
 
   function markDone() {
-    if (!store[D.key]) {
-      store[D.key] = { done: 1, at: Date.now() };
+    const cur = store[D.key] || {};
+    if (cur.done) { // الدرس متسجّل مكتمل قبل كده (أو جاي مكتمل من السيرفر)
+      if (window.LS && window.LS.syncProgress) window.LS.syncProgress(D.key);
+      return;
+    }
+    const ex = exDoneCount();
+    if (exercisesDone()) {
+      store[D.key] = { done: 1, at: cur.at || Date.now(), ex: ex };
+      persist();
+      window.dispatchEvent(new CustomEvent('ls:progress'));
+      if (window.LS && window.LS.syncProgress) window.LS.syncProgress(D.key);
+      return;
+    }
+    // وصل لآخر الدرس من غير ما يخلص التمارين: حالة منفصلة، مش مكتمل
+    if (cur.ex !== ex) {
+      store[D.key] = { skip: 1, ex: ex, at: cur.at || Date.now() };
       persist();
       window.dispatchEvent(new CustomEvent('ls:progress'));
     }
-    if (window.LS && window.LS.syncProgress) window.LS.syncProgress(D.key);
   }
 
   /* ---------- التنقل ---------- */
@@ -660,13 +727,18 @@
       if (speakOn) startSpeak();
       return;
     }
-    const t = e.target.closest('[data-next],[data-prev],[data-step],[data-opt],[data-build],[data-unbuild],[data-check],[data-say],[data-replay],[data-pause],[data-fit],[data-expand],[data-speak],[data-voice],[data-flip],[data-gap-check],[data-gap-pick],[data-match]');
+    const t = e.target.closest('[data-next],[data-prev],[data-step],[data-goto-ex],[data-opt],[data-build],[data-unbuild],[data-check],[data-say],[data-replay],[data-pause],[data-fit],[data-expand],[data-speak],[data-voice],[data-flip],[data-gap-check],[data-gap-pick],[data-match]');
     const menu = $('voice-menu');
     if (menu && menu.classList.contains('is-open') && !e.target.closest('.speak')) { menu.classList.remove('is-open'); const vb = guide.querySelector('[data-voice]'); if (vb) vb.setAttribute('aria-expanded', 'false'); }
     if (!t) return;
     if (t.hasAttribute('data-next')) return next();
     if (t.hasAttribute('data-prev')) return prev();
     if (t.hasAttribute('data-step')) return go(+t.getAttribute('data-step'));
+    if (t.hasAttribute('data-goto-ex')) {
+      const k = steps.findIndex((s, j) => isExercise(s) && L.answered[j] !== 'ok');
+      if (k >= 0) go(k);
+      return;
+    }
     if (t.hasAttribute('data-say')) return say(t.getAttribute('data-say'), D.speech);
     if (t.hasAttribute('data-speak')) {
       speakOn = !speakOn; pref('ls-speak', speakOn ? '1' : '0');

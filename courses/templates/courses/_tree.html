@@ -3,15 +3,6 @@
     <a class="nav__item is-active" href="{% url 'home' %}"><svg class="i" width="16" height="16">
         <use href="#i-book" />
       </svg>{{ ui.nav_learn }}</a>
-    <button class="nav__item" type="button" data-soon="{{ ui.nav_exercises }}"><svg class="i" width="16" height="16">
-        <use href="#i-gear" />
-      </svg>{{ ui.nav_exercises }}</button>
-    <button class="nav__item" type="button" data-soon="{{ ui.nav_design }}"><svg class="i" width="16" height="16">
-        <use href="#i-window" />
-      </svg>{{ ui.nav_design }}</button>
-    <button class="nav__item" type="button" data-soon="{{ ui.nav_summaries }}"><svg class="i" width="16" height="16">
-        <use href="#i-grid" />
-      </svg>{{ ui.nav_summaries }}</button>
   </nav>
 
   <div class="tree-root">
@@ -120,8 +111,7 @@
           {% for s in tree.sections %}
           <li data-keys="{{ s.keys }}"><span class="check"><svg class="i" width="11" height="11">
                 <use href="#i-check" />
-              </svg></span><span>{{ s.name }}</span><span class="progress__count" dir="ltr"><b class="done-n">0</b> / {{
-              s.count }}</span></li>
+              </svg></span><span>{{ s.name }}</span><span class="progress__count" dir="ltr"><b class="done-n">0</b> / {{ s.count }}</span></li>
           {% endfor %}
         </ul>
       </div>
@@ -142,8 +132,7 @@
     {% if user.is_staff %}
     <a class="credit" href="/admin/"><span class="credit__x"><svg class="i" width="15" height="15">
           <use href="#i-gear" />
-        </svg></span><span class="credit__text"><small>{{ ui.admin_sub }}</small><b><span>{{ ui.admin_title
-            }}</span></b></span></a>
+        </svg></span><span class="credit__text"><small>{{ ui.admin_sub }}</small><b><span>{{ ui.admin_title }}</span></b></span></a>
     {% endif %}
   </div>
 </aside>
