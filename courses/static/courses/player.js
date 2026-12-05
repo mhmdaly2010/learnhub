@@ -231,7 +231,18 @@
   function onZoom(z) { const b = stage.querySelector('[data-fit]'); if (b) b.hidden = !z; }
 
   /* ---------- بطاقات المسرح للأنواع التفاعلية ---------- */
-  function cardWrap(html) { destroyScene(); canvas.classList.add('is-cards'); canvas.innerHTML = html; }
+  const RATES = { slow: 0.7, normal: 0.9, fast: 1.1 };
+  const RATE_LABELS = { slow: 'بطيء', normal: 'عادي', fast: 'سريع' };
+  let rateKey = pref('ls-rate');
+  if (!RATES[rateKey]) rateKey = 'normal';
+  const sayRate = () => RATES[rateKey] || RATES.normal;
+  function rateCtl() {
+    return `<div class="ratectl" role="group" aria-label="سرعة الصوت"><span class="ratectl__l">سرعة الصوت</span>${Object.keys(RATES).map((k) => `<button type="button" class="ratectl__b${k === rateKey ? ' is-on' : ''}" data-rate="${k}" aria-pressed="${k === rateKey}">${RATE_LABELS[k]}</button>`).join('')}</div>`;
+  }
+  function cardWrap(html) {
+    destroyScene(); canvas.classList.add('is-cards');
+    canvas.innerHTML = ('speechSynthesis' in window && html.indexOf('data-say=') !== -1 ? rateCtl() : '') + html;
+  }
 
   function stagePhrase(st) {
     const dots = st.n ? `<div class="dots">${Array.from({ length: st.n }, (_, k) => `<i style="animation-delay:${k * 60}ms"></i>`).join('')}</div>` : '';
@@ -349,7 +360,7 @@
   function stageTable(st) {
     const head = st.head || [];
     const rows = st.rows || [];
-    const body = rows.map((r) => `<tr>${r.map((c, j) => `<td${j === 0 ? ' class="cell-key"' : ''} dir="auto">${rich(c)}</td>`).join('')}<td class="cell-say">${sayBtn(r.join(', '))}</td></tr>`).join('');
+    const body = rows.map((r) => `<tr>${r.map((c, j) => `<td${j === 0 ? ' class="cell-key"' : ''} dir="auto">${rich(c)}</td>`).join('')}<td class="cell-say">${sayBtn(rowSayText(r, D.speech))}</td></tr>`).join('');
     cardWrap(`<div class="stepcard stepcard--table"><div class="kicker">${esc(T.tableKicker)}</div>
       ${st.title ? `<h3>${rich(st.title)}</h3>` : ''}
       <div class="datatable-wrap"><table class="datatable datatable--stage"><thead><tr>${head.map((h) => `<th>${rich(h)}</th>`).join('')}<th class="cell-say"></th></tr></thead><tbody>${body}</tbody></table></div>
@@ -506,7 +517,7 @@
       const b = blocks[k++];
       blocks.forEach((x) => x.classList.toggle('is-reading', x === b));
       const u = new SpeechSynthesisUtterance(b.textContent);
-      const v = pickVoice(); u.lang = v ? v.lang : T.voiceFallbackLang; if (v) u.voice = v; u.rate = 0.95;
+      const v = pickVoice(); u.lang = v ? v.lang : T.voiceFallbackLang; if (v) u.voice = v; u.rate = 0.95 * sayRate() / RATES.normal;
       u.onend = next; u.onerror = () => { if (my === speakQ) next(); };
       speechSynthesis.speak(u);
     }
@@ -636,6 +647,13 @@
   document.addEventListener('click', (e) => {
     const vm = e.target.closest('[data-voice-name]');
     if (vm) { voiceName = vm.getAttribute('data-voice-name'); pref('ls-voice', voiceName); paintVoiceMenu(); if (speakOn) startSpeak(); return; }
+    const rb = e.target.closest('[data-rate]');
+    if (rb) {
+      rateKey = RATES[rb.getAttribute('data-rate')] ? rb.getAttribute('data-rate') : 'normal'; pref('ls-rate', rateKey);
+      document.querySelectorAll('[data-rate]').forEach((b) => { const on = b.getAttribute('data-rate') === rateKey; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
+      if (speakOn) startSpeak();
+      return;
+    }
     const t = e.target.closest('[data-next],[data-prev],[data-step],[data-opt],[data-build],[data-unbuild],[data-check],[data-say],[data-replay],[data-pause],[data-fit],[data-expand],[data-speak],[data-voice],[data-flip],[data-gap-check],[data-gap-pick],[data-match]');
     const menu = $('voice-menu');
     if (menu && menu.classList.contains('is-open') && !e.target.closest('.speak')) { menu.classList.remove('is-open'); const vb = guide.querySelector('[data-voice]'); if (vb) vb.setAttribute('aria-expanded', 'false'); }
@@ -696,8 +714,43 @@
     }
   });
 
+  function cleanSay(text) {
+    return String(text || '')
+      .replace(/___/g, ' ')
+      .replace(/[+/|]/g, ' ')
+      .replace(/^[\s\-*#0-9.)(،,]+/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+  function langVoice(lang) {
+    try {
+      const vs = speechSynthesis.getVoices() || [];
+      if (!lang || !vs.length) return null;
+      const norm = (s) => String(s || '').toLowerCase().replace('_', '-');
+      const want = norm(lang), base = want.split('-')[0];
+      return vs.find((v) => norm(v.lang) === want) || vs.find((v) => norm(v.lang).split('-')[0] === base) || null;
+    } catch (e) { return null; }
+  }
+  function rowSayText(row, lang) {
+    const cells = (row || []).map(cleanSay).filter(Boolean);
+    if (!cells.length) return '';
+    const arCount = (s) => (s.match(/[\u0600-\u06FF]/g) || []).length;
+    const latCount = (s) => (s.match(/[A-Za-z\u00C0-\u024F]/g) || []).length;
+    const score = (lang && /^ar/i.test(lang)) ? arCount : latCount;
+    let best = '', bestN = 0;
+    cells.forEach((c) => { const n = score(c); if (n > bestN) { best = c; bestN = n; } });
+    return best || cells[cells.length - 1];
+  }
   function say(text, lang) {
-    try { const u = new SpeechSynthesisUtterance(text); u.lang = lang || 'en-US'; u.rate = 0.85; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
+    try {
+      const clean = cleanSay(text);
+      if (!clean) return;
+      const u = new SpeechSynthesisUtterance(clean);
+      const v = langVoice(lang);
+      if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = lang || 'en-US'; }
+      u.rate = sayRate();
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+    } catch (e) {}
   }
 
   document.addEventListener('input', (e) => {
