@@ -349,7 +349,7 @@
   function stageTable(st) {
     const head = st.head || [];
     const rows = st.rows || [];
-    const body = rows.map((r) => `<tr>${r.map((c, j) => `<td${j === 0 ? ' class="cell-key"' : ''} dir="auto">${rich(c)}</td>`).join('')}<td class="cell-say">${sayBtn(r.join(', '))}</td></tr>`).join('');
+    const body = rows.map((r) => `<tr>${r.map((c, j) => `<td${j === 0 ? ' class="cell-key"' : ''} dir="auto">${rich(c)}</td>`).join('')}<td class="cell-say">${sayBtn(rowSayText(r, D.speech))}</td></tr>`).join('');
     cardWrap(`<div class="stepcard stepcard--table"><div class="kicker">${esc(T.tableKicker)}</div>
       ${st.title ? `<h3>${rich(st.title)}</h3>` : ''}
       <div class="datatable-wrap"><table class="datatable datatable--stage"><thead><tr>${head.map((h) => `<th>${rich(h)}</th>`).join('')}<th class="cell-say"></th></tr></thead><tbody>${body}</tbody></table></div>
@@ -696,8 +696,43 @@
     }
   });
 
+  function cleanSay(text) {
+    return String(text || '')
+      .replace(/___/g, ' ')
+      .replace(/[+/|]/g, ' ')
+      .replace(/^[\s\-*#0-9.)(،,]+/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+  function langVoice(lang) {
+    try {
+      const vs = speechSynthesis.getVoices() || [];
+      if (!lang || !vs.length) return null;
+      const norm = (s) => String(s || '').toLowerCase().replace('_', '-');
+      const want = norm(lang), base = want.split('-')[0];
+      return vs.find((v) => norm(v.lang) === want) || vs.find((v) => norm(v.lang).split('-')[0] === base) || null;
+    } catch (e) { return null; }
+  }
+  function rowSayText(row, lang) {
+    const cells = (row || []).map(cleanSay).filter(Boolean);
+    if (!cells.length) return '';
+    const arCount = (s) => (s.match(/[\u0600-\u06FF]/g) || []).length;
+    const latCount = (s) => (s.match(/[A-Za-z\u00C0-\u024F]/g) || []).length;
+    const score = (lang && /^ar/i.test(lang)) ? arCount : latCount;
+    let best = '', bestN = 0;
+    cells.forEach((c) => { const n = score(c); if (n > bestN) { best = c; bestN = n; } });
+    return best || cells[cells.length - 1];
+  }
   function say(text, lang) {
-    try { const u = new SpeechSynthesisUtterance(text); u.lang = lang || 'en-US'; u.rate = 0.85; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
+    try {
+      const clean = cleanSay(text);
+      if (!clean) return;
+      const u = new SpeechSynthesisUtterance(clean);
+      const v = langVoice(lang);
+      if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = lang || 'en-US'; }
+      u.rate = 0.9;
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+    } catch (e) {}
   }
 
   document.addEventListener('input', (e) => {

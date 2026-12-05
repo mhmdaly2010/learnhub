@@ -26,6 +26,18 @@ from .models import (
 FOLDERS = ["sand", "violet", "green", "orange", "blue", "teal", "rose", "slate", "olive"]
 
 
+_SLUG_SPEECH = {"de": "de-DE", "german": "de-DE", "deutsch": "de-DE", "fr": "fr-FR", "french": "fr-FR",
+                "es": "es-ES", "spanish": "es-ES", "it": "it-IT", "italian": "it-IT"}
+
+
+def _speech_lang(course):
+    """لغة النطق: لو الكورس لسه على القيمة الافتراضية en-US وslug بتاعه لغة تانية (de مثلاً) نستخدم لغة الـslug."""
+    lang = course.speech_lang or "en-US"
+    if lang == "en-US":
+        return _SLUG_SPEECH.get((course.slug or "").lower(), lang)
+    return lang
+
+
 def _published_courses():
     return Course.objects.filter(is_published=True).order_by("order", "id")
 
@@ -377,7 +389,7 @@ def lesson(request, section_slug, course_slug, lesson_slug):
         "key": f"{c.section.slug}/{c.slug}/{les.slug}",
         "title": les_title,
         "color": c.color,
-        "speech": c.speech_lang or "en-US",
+        "speech": _speech_lang(c),
         "mode": c.stage_mode or "diagram",
         "steps": steps,
         "courseUrl": c.get_absolute_url(),
