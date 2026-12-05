@@ -129,6 +129,10 @@
     readAloud: 'قراءة بصوت عالي',
     chooseVoice: 'اختيار الصوت',
     voiceFallbackLang: 'ar-SA',
+    speedLabel: 'سرعة الصوت',
+    rateSlow: 'بطيء',
+    rateNormal: 'عادي',
+    rateFast: 'سريع',
   }, i18nEl ? JSON.parse(i18nEl.textContent || '{}') : {});
 
   const CHAPTERS = T.chapters;
@@ -232,12 +236,12 @@
 
   /* ---------- بطاقات المسرح للأنواع التفاعلية ---------- */
   const RATES = { slow: 0.7, normal: 0.9, fast: 1.1 };
-  const RATE_LABELS = { slow: 'بطيء', normal: 'عادي', fast: 'سريع' };
+  const RATE_LABELS = { slow: T.rateSlow, normal: T.rateNormal, fast: T.rateFast };
   let rateKey = pref('ls-rate');
   if (!RATES[rateKey]) rateKey = 'normal';
   const sayRate = () => RATES[rateKey] || RATES.normal;
   function rateCtl() {
-    return `<div class="ratectl" role="group" aria-label="سرعة الصوت"><span class="ratectl__l">سرعة الصوت</span>${Object.keys(RATES).map((k) => `<button type="button" class="ratectl__b${k === rateKey ? ' is-on' : ''}" data-rate="${k}" aria-pressed="${k === rateKey}">${RATE_LABELS[k]}</button>`).join('')}</div>`;
+    return `<div class="ratectl" role="group" aria-label="${esc(T.speedLabel)}"><span class="ratectl__l">${esc(T.speedLabel)}</span>${Object.keys(RATES).map((k) => `<button type="button" class="ratectl__b${k === rateKey ? ' is-on' : ''}" data-rate="${k}" aria-pressed="${k === rateKey}">${esc(RATE_LABELS[k])}</button>`).join('')}</div>`;
   }
   function cardWrap(html) {
     destroyScene(); canvas.classList.add('is-cards');
@@ -732,14 +736,19 @@
     } catch (e) { return null; }
   }
   function rowSayText(row, lang) {
-    const cells = (row || []).map(cleanSay).filter(Boolean);
-    if (!cells.length) return '';
-    const arCount = (s) => (s.match(/[\u0600-\u06FF]/g) || []).length;
-    const latCount = (s) => (s.match(/[A-Za-z\u00C0-\u024F]/g) || []).length;
-    const score = (lang && /^ar/i.test(lang)) ? arCount : latCount;
-    let best = '', bestN = 0;
-    cells.forEach((c) => { const n = score(c); if (n > bestN) { best = c; bestN = n; } });
-    return best || cells[cells.length - 1];
+    /* كل خلية تخص لغة الكورس (حرف، اسمه، كلمة) بالترتيب، من غير الخلايا العربية */
+    const wantAr = !!(lang && /^ar/i.test(lang));
+    const ar = /[\u0600-\u06FF]/, lat = /[A-Za-z\u00C0-\u024F]/;
+    const parts = [];
+    (row || []).forEach((c) => {
+      let t = cleanSay(c);
+      if (!t) return;
+      if (wantAr) { if (ar.test(t)) parts.push(t); return; }
+      if (!lat.test(t)) return;
+      t = t.replace(/[\u0600-\u06FF]+/g, ' ').replace(/[()\[\]]/g, ' ').replace(/\s+/g, ' ').trim();
+      if (t) parts.push(t);
+    });
+    return parts.join(', ');
   }
   function say(text, lang) {
     try {
