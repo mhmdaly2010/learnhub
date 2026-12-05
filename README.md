@@ -244,10 +244,43 @@ python manage.py import_content my_language_course.json --update   # --update ع
 
 التحديثات بعد كده: اعمل `git push` والخدمة بتتنشر تلقائياً.
 
+### النشر على PythonAnywhere (خطة مجانية بـ SQLite دائمة)
+
+المشروع جاهز لـ PythonAnywhere: الإعدادات بتقرأ ملف `.env` لوحدها، وبتضيف دومين `USERNAME.pythonanywhere.com` تلقائياً، وفيه `pythonanywhere_wsgi.py` و`pythonanywhere_deploy.sh`.
+
+1. **افتح Bash console** على PythonAnywhere واستنسخ المشروع واعمل البيئة الافتراضية (Python 3.10 أو 3.12):
+   ```bash
+   git clone https://github.com/USERNAME/learnhub.git
+   cd ~/learnhub
+   mkvirtualenv --python=/usr/bin/python3.12 learnhub-env
+   ```
+2. **اعمل ملف `.env`** من المثال وعدّل القيم:
+   ```bash
+   cp .env.example .env
+   python -c "import secrets;print('DJANGO_SECRET_KEY=' + secrets.token_urlsafe(50))" >> .env
+   nano .env   # اضبط DJANGO_ALLOWED_HOSTS و DJANGO_CSRF_TRUSTED_ORIGINS و DJANGO_SUPERUSER_PASSWORD
+   ```
+3. **شغّل سكريبت التجهيز** (بيثبّت المكتبات، ويعمل `migrate` و`collectstatic` و`seed_content` وحساب المدير):
+   ```bash
+   bash pythonanywhere_deploy.sh
+   ```
+4. **من تبويب Web** ← **Add a new web app** ← **Manual configuration** ← اختار نفس إصدار Python:
+   - **Source code**: `/home/YOUR_USERNAME/learnhub`
+   - **Virtualenv**: `/home/YOUR_USERNAME/.virtualenvs/learnhub-env`
+   - **WSGI configuration file**: افتح الملف وانسخ محتوى `pythonanywhere_wsgi.py` بعد تغيير `YOUR_USERNAME`.
+   - **Static files**: ضيف URL `/static/` والمسار `/home/YOUR_USERNAME/learnhub/staticfiles`.
+   - **Security**: فعّل **Force HTTPS**.
+   - اضغط **Reload**.
+5. **إدارة الطلاب والتسجيل**: التسجيل الحر مقفول افتراضياً (`ALLOW_REGISTRATION=0`). من `/admin/` اعمل حسابات الطلاب أو اربطهم بالكورسات من صفحة الكورس أو صفحة المستخدم.
+6. **بعد أي تحديث**: في الـ Bash console شغّل:
+   ```bash
+   cd ~/learnhub && git pull && workon learnhub-env && bash pythonanywhere_deploy.sh
+   ```
+   ثم اضغط **Reload** من تبويب **Web**.
+
 ### منصات تانية
 
 - **Railway / Fly.io / أي منصة Docker**: فيه `Dockerfile` و`Procfile`. نفس متغيرات البيئة (`DJANGO_DEBUG=0` و`DJANGO_SECRET_KEY` و`DJANGO_ALLOWED_HOSTS` و`DJANGO_CSRF_TRUSTED_ORIGINS` و`DATABASE_URL` ومتغيرات المدير).
-- **PythonAnywhere (خطة مجانية)**: ارفع الكود، اعمل virtualenv وثبّت المتطلبات، ضبط Web app على `config.wsgi`، وشغّل `migrate` و`seed_content` و`createsuperuser` و`collectstatic` من الـ Console. SQLite هناك بتفضل محفوظة.
 - Vercel مش مناسبة لـ Django مع قاعدة بيانات دائمة.
 
 متغيرات البيئة كلها موضحة في `.env.example`. المفتاح السري بيتولّد لوحده على Render، ولو هتولده بنفسك: `python -c "import secrets;print(secrets.token_urlsafe(50))"`.

@@ -5,6 +5,25 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
+def _load_dotenv(path):
+    if not path.exists():
+        return
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        k = k.strip()
+        v = v.strip()
+        if len(v) >= 2 and v[0] == v[-1] and v[0] in ('"', "'"):
+            v = v[1:-1]
+        if k:
+            os.environ.setdefault(k, v)
+
+
+_load_dotenv(BASE_DIR / ".env")
+
+
 def env_bool(name, default):
     return os.environ.get(name, str(default)).strip().lower() in ("1", "true", "yes", "on")
 
@@ -26,6 +45,17 @@ if _render_host:
     if _render_host not in ALLOWED_HOSTS:
         ALLOWED_HOSTS.append(_render_host)
     CSRF_TRUSTED_ORIGINS.append("https://" + _render_host)
+
+# PythonAnywhere بيضبط PYTHONANYWHERE_DOMAIN و USER تلقائياً في الكونسول وبيئة الـ Web.
+_pa_domain = os.environ.get("PYTHONANYWHERE_DOMAIN")
+_pa_user = os.environ.get("USER")
+if _pa_domain and _pa_user:
+    _pa_host = f"{_pa_user}.{_pa_domain}"
+    if _pa_host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_pa_host)
+    _pa_origin = "https://" + _pa_host
+    if _pa_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_pa_origin)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -94,7 +124,7 @@ TIME_ZONE = "Africa/Cairo"
 USE_I18N = True
 USE_TZ = True
 
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
@@ -120,3 +150,6 @@ if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SESSION_COOKIE_HTTPONLY = True
+    SECURE_SSL_REDIRECT = env_bool("DJANGO_SECURE_SSL_REDIRECT", False)

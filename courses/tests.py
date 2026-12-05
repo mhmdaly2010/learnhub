@@ -940,3 +940,30 @@ class DiagramMotionTests(TestCase):
         self.assertEqual(frames[1]["badge"], "Cache miss")
         self.assertEqual(frames[1]["badge_at"], 1)
         self.assertEqual(step.to_player("en")["frames"][2]["badge"], "Copy stored")
+
+    def test_dotenv_loader_respects_existing_env_and_quotes(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        from config.settings import _load_dotenv
+
+        with tempfile.TemporaryDirectory() as tmp:
+            env_file = Path(tmp) / ".env"
+            env_file.write_text(
+                "# comment\n"
+                "LH_TEST_A=hello\n"
+                "LH_TEST_B=\"quoted value\"\n"
+                "LH_TEST_C='single'\n"
+                "LH_TEST_EXISTING=from_file\n",
+                encoding="utf-8",
+            )
+            os.environ["LH_TEST_EXISTING"] = "from_env"
+            try:
+                _load_dotenv(env_file)
+                self.assertEqual(os.environ.get("LH_TEST_A"), "hello")
+                self.assertEqual(os.environ.get("LH_TEST_B"), "quoted value")
+                self.assertEqual(os.environ.get("LH_TEST_C"), "single")
+                self.assertEqual(os.environ.get("LH_TEST_EXISTING"), "from_env")
+            finally:
+                for k in ("LH_TEST_A", "LH_TEST_B", "LH_TEST_C", "LH_TEST_EXISTING"):
+                    os.environ.pop(k, None)
