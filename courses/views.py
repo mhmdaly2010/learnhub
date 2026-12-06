@@ -1,11 +1,13 @@
 import json
+from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
-from django.db.models import Prefetch, Q
+from django.db.models import F, Prefetch, Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
@@ -13,13 +15,18 @@ from .forms import LoginForm, ProfileForm, RegisterForm
 from .i18n import LANG_COOKIE, SUPPORTED_LANGS, UI, get_lang
 from .models import (
     Course,
+    DailyActivity,
+    ExerciseMiss,
     Lesson,
     LessonProgress,
+    ReviewCard,
     Section,
     Step,
     accessible_courses,
     accessible_lessons,
     accessible_sections,
+    streak_stats,
+    touch_activity,
 )
 
 
@@ -231,6 +238,8 @@ def profile_view(request):
         "done_all": done_all,
         "total_all": total_all,
         "pct_all": pct_all,
+        "streak": streak_stats(request.user),
+        "nav": "learn",
     })
 
 
@@ -442,6 +451,7 @@ def lesson(request, section_slug, course_slug, lesson_slug):
         },
     }
     tree = build_tree(active_section=c.section.slug, active_course=c.slug, active_unit=les.unit_id, active_key=data["key"], lang=lang, user=request.user)
+    touch_activity(request.user, opened=1)
     return render(request, "courses/lesson.html", {
         "course": c,
         "section": c.section,
@@ -567,6 +577,25 @@ def _step_q(q):
         )
 
 
+def _record_misses(user, lesson, indexes):
+    """يسجّل تمارين اتجاوبت غلط (بأرقامها جوّه الدرس) عشان تبان في «نقاط ضعفك»."""
+    if not indexes:
+        return
+    step_ids = list(lesson.steps.values_list("id", flat=True))
+    for raw in indexes[:50]:
+        try:
+            i = int(raw)
+        except (TypeError, ValueError):
+            continue
+        if not 0 <= i < len(step_ids):
+            continue
+        obj, created = ExerciseMiss.objects.get_or_create(
+            user=user, step_id=step_ids[i], defaults={"misses": 1}
+        )
+        if not created:
+            ExerciseMiss.objects.filter(pk=obj.pk).update(misses=F("misses") + 1, last_at=timezone.now())
+
+
 def _completed_keys(user):
     rows = (
         LessonProgress.objects.filter(
@@ -598,6 +627,8 @@ def user_progress(request):
     if isinstance(payload.get("keys"), list):
         keys.extend(k for k in payload["keys"] if isinstance(k, str))
     allowed = accessible_lessons(request.user)
+    misses = payload.get("misses") if isinstance(payload.get("misses"), list) else []
+    partial = bool(payload.get("partial"))
     for k in keys[:50]:
         parts = [p.strip() for p in k.split("/") if p.strip()]
         if len(parts) != 3:
@@ -608,6 +639,303 @@ def user_progress(request):
             unit__course__slug=crs_slug,
             unit__course__section__slug=sec_slug,
         ).first()
-        if les is not None:
-            LessonProgress.objects.get_or_create(user=request.user, lesson=les)
+        if les is None:
+            continue
+        _record_misses(request.user, les, misses)
+        if partial:
+            continue
+        _, created = LessonProgress.objects.get_or_create(user=request.user, lesson=les)
+        if created:
+            touch_activity(request.user, completed=1)
+            ExerciseMiss.objects.filter(user=request.user, step__lesson=les).delete()
     return JsonResponse({"ok": True, "completed": _completed_keys(request.user)})
+
+
+EXERCISE_TYPES = ("quiz", "build", "gap", "match")
+EXERCISE_KIND_KEY = {"quiz": "ex_type_quiz", "build": "ex_type_build", "gap": "ex_type_gap", "match": "ex_type_match"}
+SUMMARY_WORDS = ("ملخص", "خلاصة", "مراجعة", "summary", "recap", "review")
+CARD_LIMIT = 20
+
+
+def _kind_counts(steps):
+    counts = {}
+    for s in steps:
+        if s.type in EXERCISE_TYPES:
+            counts[s.type] = counts.get(s.type, 0) + 1
+    return counts
+
+
+def _kind_text(counts, lang):
+    ui = UI[lang]
+    return " · ".join(f"{n} {ui.get(EXERCISE_KIND_KEY[t], t)}" for t, n in counts.items())
+
+
+def _lesson_step_index(lesson):
+    return {pk: i for i, pk in enumerate(lesson.steps.values_list("id", flat=True))}
+
+
+@login_required
+def exercises(request):
+    """صفحة التمارين: كل درس فيه تمارين، اللي لسه فيه شغل الأول، ونقاط الضعف اللي اتسجلت."""
+    lang = get_lang(request)
+    ui = UI[lang]
+    done_keys = set(_completed_keys(request.user))
+    groups = []
+    total_ex = 0
+    open_ex = 0
+    lessons_with_ex = 0
+    courses = accessible_courses(request.user).select_related("section").prefetch_related(
+        Prefetch("units__lessons", queryset=Lesson.objects.filter(is_published=True).prefetch_related("steps"))
+    )
+    for c in courses:
+        rows = []
+        for u in c.units.all():
+            for l in u.lessons.all():
+                steps = list(l.steps.all())
+                counts = _kind_counts(steps)
+                n = sum(counts.values())
+                if not n:
+                    continue
+                key = f"{c.section.slug}/{c.slug}/{l.slug}"
+                done = key in done_keys
+                first = next(i for i, s in enumerate(steps) if s.type in EXERCISE_TYPES)
+                total_ex += n
+                lessons_with_ex += 1
+                if not done:
+                    open_ex += n
+                rows.append({
+                    "title": l.loc("title", lang),
+                    "url": l.get_absolute_url(),
+                    "start_url": f"{l.get_absolute_url()}#/{first + 1}",
+                    "count": n,
+                    "kinds": _kind_text(counts, lang),
+                    "done": done,
+                })
+        if rows:
+            groups.append({
+                "name": c.loc("name", lang),
+                "section": c.section.loc("name", lang),
+                "color": c.color,
+                "url": c.get_absolute_url(),
+                "rows": rows,
+                "open": sum(1 for r in rows if not r["done"]),
+                "count": sum(r["count"] for r in rows),
+            })
+    weak = []
+    miss_qs = (
+        ExerciseMiss.objects.filter(user=request.user, step__lesson__in=accessible_lessons(request.user))
+        .select_related("step__lesson__unit__course__section")
+        .order_by("-last_at", "-id")[:12]
+    )
+    for m in miss_qs:
+        st = m.step
+        les = st.lesson
+        step_ids = list(les.steps.values_list("id", flat=True))
+        idx = step_ids.index(st.pk) if st.pk in step_ids else 0
+        label = (
+            st.loc("title", lang)
+            or st.loc("question", lang)
+            or st.loc("build_prompt", lang)
+            or ui.get(EXERCISE_KIND_KEY.get(st.type, ""), "")
+        )
+        weak.append({
+            "title": label[:90],
+            "kind": ui.get(EXERCISE_KIND_KEY.get(st.type, ""), ""),
+            "lesson": les.loc("title", lang),
+            "course": les.unit.course.loc("name", lang),
+            "url": f"{les.get_absolute_url()}#/{idx + 1}",
+            "misses": m.misses,
+        })
+    tree = build_tree(lang=lang, user=request.user)
+    return render(request, "courses/exercises.html", {
+        "tree": tree,
+        "groups": groups,
+        "weak": weak,
+        "total_ex": total_ex,
+        "open_ex": open_ex,
+        "lessons_with_ex": lessons_with_ex,
+        "nav": "exercises",
+    })
+
+
+def _flashcards(user, lang):
+    """كل بطاقات خطوات «بطاقات بتتقلب» المتاحة للمستخدم، بترتيب الكورس."""
+    cards = []
+    qs = (
+        Step.objects.filter(type=Step.FLASHCARDS, lesson__in=accessible_lessons(user))
+        .select_related("lesson__unit__course__section")
+        .order_by(
+            "lesson__unit__course__section__order", "lesson__unit__course__order",
+            "lesson__unit__order", "lesson__order", "order", "id",
+        )
+    )
+    indexes = {}
+    for st in qs:
+        rows = st._rows(st.loc("cards", lang))
+        if not rows:
+            continue
+        les = st.lesson
+        if les.pk not in indexes:
+            indexes[les.pk] = _lesson_step_index(les)
+        pos = indexes[les.pk].get(st.pk, 0)
+        for i, row in enumerate(rows):
+            if len(row) < 2:
+                continue
+            cards.append({
+                "id": f"{st.pk}:{i}",
+                "front": row[0],
+                "back": row[1],
+                "hint": row[2] if len(row) > 2 else "",
+                "lesson": les.loc("title", lang),
+                "course": les.unit.course.loc("name", lang),
+                "url": f"{les.get_absolute_url()}#/{pos + 1}",
+            })
+    return cards
+
+
+@login_required
+def review(request):
+    """راجع النهارده: بطاقات مستحقة + بطاقات جديدة، بأعداد حقيقية."""
+    lang = get_lang(request)
+    today = timezone.localdate()
+    cards = _flashcards(request.user, lang)
+    rows = {(r.step_id, r.card_index): r for r in ReviewCard.objects.filter(user=request.user)}
+    due, new = [], []
+    for c in cards:
+        step_id, idx = (int(x) for x in c["id"].split(":", 1))
+        row = rows.get((step_id, idx))
+        if row is None:
+            new.append(c)
+        elif row.due <= today:
+            due.append((row, c))
+    due.sort(key=lambda t: (t[0].due, t[0].id))
+    queue = []
+    for row, c in due[:CARD_LIMIT]:
+        queue.append(dict(c, is_new=False))
+    for c in new[:max(0, CARD_LIMIT - len(queue))]:
+        queue.append(dict(c, is_new=True))
+    tree = build_tree(lang=lang, user=request.user)
+    return render(request, "courses/review.html", {
+        "tree": tree,
+        "queue": queue,
+        "due_total": len(due),
+        "new_total": len(new),
+        "cards_total": len(cards),
+        "learned": sum(1 for r in rows.values() if r.reps),
+        "nav": "exercises",
+    })
+
+
+@require_POST
+def review_grade(request):
+    """تقييم بطاقة: again / hard / good / easy → بترجع تاريخ الاستحقاق الجديد."""
+    if not request.user.is_authenticated:
+        return JsonResponse({"detail": "Authentication required."}, status=401)
+    try:
+        payload = json.loads(request.body.decode("utf-8") or "{}")
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JsonResponse({"detail": "Invalid JSON."}, status=400)
+    raw = str(payload.get("id") or "")
+    grade = str(payload.get("grade") or "").strip().lower()
+    if grade not in ReviewCard.GRADES:
+        return JsonResponse({"detail": "Unknown grade."}, status=400)
+    try:
+        step_id, idx = (int(x) for x in raw.split(":", 1))
+    except ValueError:
+        return JsonResponse({"detail": "Unknown card."}, status=400)
+    step = Step.objects.filter(
+        pk=step_id, type=Step.FLASHCARDS, lesson__in=accessible_lessons(request.user)
+    ).first()
+    if step is None:
+        return JsonResponse({"detail": "Unknown card."}, status=404)
+    row, _ = ReviewCard.objects.get_or_create(user=request.user, step=step, card_index=idx)
+    row.schedule(grade)
+    row.save()
+    touch_activity(request.user, reviews=1)
+    return JsonResponse({
+        "ok": True,
+        "due": row.due.isoformat(),
+        "interval": row.interval_days,
+        "ease": round(row.ease, 2),
+    })
+
+
+def _is_summary_step(step):
+    if (step.chapter or "") == "review":
+        return True
+    hay = " ".join(x for x in (step.title, step.title_en) if x).lower()
+    return any(w in hay for w in SUMMARY_WORDS)
+
+
+def _summary_text(step, lang):
+    text = step.loc("text", lang) or step.loc("callout", lang)
+    if not text and step.type == Step.TABLE:
+        text = " · ".join(" / ".join(r) for r in step._rows(step.loc("table_rows", lang))[:3])
+    if not text and step.type == Step.TIMELINE:
+        text = " · ".join(r[0] for r in step._rows(step.loc("timeline_items", lang))[:4] if r)
+    return (text or "").strip()[:220]
+
+
+@login_required
+def summaries(request):
+    """صفحة الملخصات: خطوات المراجعة/الملخص في كل كورس.
+
+    لو كورس مفيهوش خطوة ملخص متسمّاة، بنعرض آخر خطوة في كل درس كخلاصة،
+    ومكتوب جنبها إنها آخر خطوة (مش ملخص مكتوب).
+    """
+    lang = get_lang(request)
+    ui = UI[lang]
+    groups = []
+    total = 0
+    courses = accessible_courses(request.user).select_related("section").prefetch_related(
+        Prefetch("units__lessons", queryset=Lesson.objects.filter(is_published=True).prefetch_related("steps"))
+    )
+    for c in courses:
+        items = []
+        for u in c.units.all():
+            for l in u.lessons.all():
+                steps = list(l.steps.all())
+                for i, s in enumerate(steps):
+                    if not _is_summary_step(s):
+                        continue
+                    items.append({
+                        "title": s.loc("title", lang) or ui["summary_untitled"],
+                        "text": _summary_text(s, lang),
+                        "lesson": l.loc("title", lang),
+                        "url": f"{l.get_absolute_url()}#/{i + 1}",
+                        "fallback": False,
+                    })
+        fallback = False
+        if not items:
+            fallback = True
+            for u in c.units.all():
+                for l in u.lessons.all():
+                    steps = list(l.steps.all())
+                    if not steps:
+                        continue
+                    last = steps[-1]
+                    items.append({
+                        "title": last.loc("title", lang) or last.loc("question", lang) or ui["summary_untitled"],
+                        "text": _summary_text(last, lang),
+                        "lesson": l.loc("title", lang),
+                        "url": f"{l.get_absolute_url()}#/{len(steps)}",
+                        "fallback": True,
+                    })
+        if items:
+            groups.append({
+                "name": c.loc("name", lang),
+                "section": c.section.loc("name", lang),
+                "color": c.color,
+                "url": c.get_absolute_url(),
+                "items": items,
+                "count": len(items),
+                "fallback": fallback,
+            })
+            total += len(items)
+    tree = build_tree(lang=lang, user=request.user)
+    return render(request, "courses/summaries.html", {
+        "tree": tree,
+        "groups": groups,
+        "total": total,
+        "nav": "summaries",
+    })

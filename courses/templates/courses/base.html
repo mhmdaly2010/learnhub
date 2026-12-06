@@ -36,7 +36,9 @@ var w=innerWidth;document.documentElement.setAttribute('data-layout',w>=1180?'de
 
   {% if user.is_authenticated %}
   <nav class="nav" aria-label="{{ ui.nav_label }}">
-    <a class="nav__item is-active" href="{% url 'home' %}"><svg class="i" width="16" height="16"><use href="#i-book"/></svg>{{ ui.nav_learn }}</a>
+    <a class="nav__item {% if nav == 'learn' %}is-active{% endif %}" href="{% url 'home' %}"><svg class="i" width="16" height="16"><use href="#i-book"/></svg>{{ ui.nav_learn }}</a>
+    <a class="nav__item {% if nav == 'exercises' %}is-active{% endif %}" href="{% url 'exercises' %}"><svg class="i" width="16" height="16"><use href="#i-check"/></svg>{{ ui.nav_exercises }}</a>
+    <a class="nav__item {% if nav == 'summaries' %}is-active{% endif %}" href="{% url 'summaries' %}"><svg class="i" width="16" height="16"><use href="#i-list"/></svg>{{ ui.nav_summaries }}</a>
   </nav>
 
   <button class="search" type="button" data-search-open aria-label="{{ ui.search_label }}">

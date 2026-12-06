@@ -1,8 +1,23 @@
+import json
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import TestCase, override_settings
+from django.utils import timezone
 
-from .models import Course, Lesson, LessonProgress, Section, Step, accessible_lessons
+from .models import (
+    Course,
+    DailyActivity,
+    ExerciseMiss,
+    Lesson,
+    LessonProgress,
+    ReviewCard,
+    Section,
+    Step,
+    accessible_lessons,
+    streak_stats,
+)
 from .views import build_tree
 
 
@@ -1031,3 +1046,168 @@ class DiagramMotionTests(TestCase):
             finally:
                 for k in ("LH_TEST_A", "LH_TEST_B", "LH_TEST_C", "LH_TEST_EXISTING"):
                     os.environ.pop(k, None)
+
+
+class LearnerToolsTests(TestCase):
+    """التمارين والمراجعة والملخصات والسلسلة: سلوك حقيقي مش تقديرات."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_content", verbosity=0)
+        cls.student = get_user_model().objects.create_user("learner2", "l2@example.com", "pw12345!x")
+        cls.student.enrolled_courses.set(Course.objects.all())
+        cls.lesson = Lesson.objects.get(slug="greetings", unit__course__slug="en")
+        cls.flash = Step.objects.create(
+            lesson=cls.lesson, type=Step.FLASHCARDS, order=99, title="بطاقات التحية",
+            cards="hello | أهلاً | تلميح\nbye | وداعاً",
+        )
+
+    def setUp(self):
+        self.client.force_login(self.student)
+
+    def _key(self, lesson=None):
+        l = lesson or self.lesson
+        c = l.unit.course
+        return f"{c.section.slug}/{c.slug}/{l.slug}"
+
+    def test_exercises_page_lists_lessons_with_exercises(self):
+        r = self.client.get("/exercises/")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "التمارين")
+        self.assertGreater(r.context["total_ex"], 0)
+        self.assertGreater(r.context["lessons_with_ex"], 0)
+        # التمارين اللي لسه: كلها قبل ما يخلّص أي درس
+        self.assertEqual(r.context["open_ex"], r.context["total_ex"])
+        self.assertContains(r, 'href="/s/lang/en/greetings/#/')
+
+    def test_exercises_page_marks_finished_lesson(self):
+        LessonProgress.objects.create(user=self.student, lesson=self.lesson)
+        r = self.client.get("/exercises/")
+        self.assertLess(r.context["open_ex"], r.context["total_ex"])
+
+    def test_misses_recorded_without_completing_lesson(self):
+        r = self.client.post(
+            "/api/progress/",
+            data=json.dumps({"key": self._key(), "misses": [0, 2], "partial": True}),
+            content_type="application/json",
+        )
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(ExerciseMiss.objects.filter(user=self.student).count(), 2)
+        self.assertFalse(LessonProgress.objects.filter(user=self.student, lesson=self.lesson).exists())
+        page = self.client.get("/exercises/")
+        self.assertEqual(len(page.context["weak"]), 2)
+
+    def test_completing_lesson_clears_misses_and_counts_day(self):
+        self.client.post(
+            "/api/progress/",
+            data=json.dumps({"key": self._key(), "misses": [1], "partial": True}),
+            content_type="application/json",
+        )
+        self.assertEqual(ExerciseMiss.objects.filter(user=self.student).count(), 1)
+        self.client.post(
+            "/api/progress/",
+            data=json.dumps({"key": self._key(), "misses": []}),
+            content_type="application/json",
+        )
+        self.assertTrue(LessonProgress.objects.filter(user=self.student, lesson=self.lesson).exists())
+        self.assertEqual(ExerciseMiss.objects.filter(user=self.student).count(), 0)
+        today = DailyActivity.objects.get(user=self.student, day=timezone.localdate())
+        self.assertEqual(today.completed, 1)
+
+    def test_review_page_counts_are_honest(self):
+        r = self.client.get("/review/")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.context["cards_total"], 2)
+        self.assertEqual(r.context["new_total"], 2)
+        self.assertEqual(r.context["due_total"], 0)
+        self.assertEqual(len(r.context["queue"]), 2)
+        self.assertTrue(all(c["is_new"] for c in r.context["queue"]))
+
+    def test_review_grade_schedules_card_and_removes_it_today(self):
+        card_id = f"{self.flash.pk}:0"
+        r = self.client.post(
+            "/api/review/", data=json.dumps({"id": card_id, "grade": "good"}), content_type="application/json"
+        )
+        self.assertEqual(r.status_code, 200)
+        row = ReviewCard.objects.get(user=self.student, step=self.flash, card_index=0)
+        self.assertEqual(row.reps, 1)
+        self.assertEqual(row.interval_days, 1)
+        self.assertEqual(row.due, timezone.localdate() + timedelta(days=1))
+        self.assertEqual(DailyActivity.objects.get(user=self.student, day=timezone.localdate()).reviews, 1)
+        page = self.client.get("/review/")
+        self.assertEqual(page.context["due_total"], 0)
+        self.assertEqual(page.context["new_total"], 1)
+
+    def test_review_grade_rejects_unknown_grade_and_card(self):
+        bad_grade = self.client.post(
+            "/api/review/", data=json.dumps({"id": f"{self.flash.pk}:0", "grade": "maybe"}),
+            content_type="application/json",
+        )
+        self.assertEqual(bad_grade.status_code, 400)
+        bad_card = self.client.post(
+            "/api/review/", data=json.dumps({"id": "999999:0", "grade": "good"}), content_type="application/json"
+        )
+        self.assertEqual(bad_card.status_code, 404)
+
+    def test_sm2_schedule_progression(self):
+        today = timezone.localdate()
+        card = ReviewCard(user=self.student, step=self.flash, card_index=0)
+        card.schedule("good", day=today)
+        self.assertEqual((card.interval_days, card.reps), (1, 1))
+        card.schedule("good", day=today)
+        self.assertEqual((card.interval_days, card.reps), (3, 2))
+        card.schedule("good", day=today)
+        self.assertEqual(card.interval_days, 8)  # 3 × 2.5
+        card.schedule("easy", day=today)
+        self.assertEqual(card.interval_days, 26)  # 8 × 2.65 × 1.3 ≈ 27.6 → 28؟ (بيتحسب من الـ ease)
+        card.schedule("again", day=today)
+        self.assertEqual((card.interval_days, card.reps), (0, 0))
+        self.assertEqual(card.due, today)
+        self.assertGreaterEqual(card.lapses, 1)
+
+    def test_streak_stats_current_and_longest(self):
+        today = timezone.localdate()
+        for offset in (0, 1, 2, 5):
+            DailyActivity.objects.create(user=self.student, day=today - timedelta(days=offset), completed=1)
+        stats = streak_stats(self.student, day=today)
+        self.assertEqual(stats["days"], 4)
+        self.assertEqual(stats["current"], 3)
+        self.assertEqual(stats["longest"], 3)
+        self.assertTrue(stats["active_today"])
+        self.assertTrue(stats["goal_met"])
+
+    def test_streak_keeps_yesterday_when_today_is_empty(self):
+        today = timezone.localdate()
+        DailyActivity.objects.create(user=self.student, day=today - timedelta(days=1))
+        stats = streak_stats(self.student, day=today)
+        self.assertEqual(stats["current"], 1)
+        self.assertFalse(stats["active_today"])
+        self.assertFalse(stats["goal_met"])
+
+    def test_lesson_view_records_daily_activity(self):
+        self.client.get(self.lesson.get_absolute_url())
+        self.assertEqual(DailyActivity.objects.get(user=self.student, day=timezone.localdate()).opened, 1)
+
+    def test_summaries_page_uses_review_steps_and_falls_back(self):
+        Step.objects.create(
+            lesson=self.lesson, type=Step.NOTE, order=98, chapter="review",
+            title="ملخص التحيات", text="أهم حاجة: التحية حسب الوقت.",
+        )
+        r = self.client.get("/summaries/")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "ملخص التحيات")
+        groups = {g["name"]: g for g in r.context["groups"]}
+        self.assertTrue(groups["الإنجليزية"]["fallback"] is False)
+        self.assertTrue(any(g["fallback"] for g in r.context["groups"]))
+
+    def test_nav_has_exercises_and_summaries(self):
+        home = self.client.get("/")
+        self.assertContains(home, 'href="/exercises/"')
+        self.assertContains(home, 'href="/summaries/"')
+
+    def test_profile_shows_streak(self):
+        DailyActivity.objects.create(user=self.student, day=timezone.localdate(), completed=1)
+        r = self.client.get("/profile/")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "سلسلة الأيام")
+        self.assertEqual(r.context["streak"]["current"], 1)

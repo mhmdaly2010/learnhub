@@ -734,3 +734,12 @@ a.cardlink:hover { transform: translateY(-2px); box-shadow: 2px 3px 0 var(--drop
 .summary-note b { font-size: 13px; }
 :root[data-theme=dark] .summary-note { background: #33280f; border-color: #8a6a2a; color: #f0dcb4; }
 @media (max-width: 900px) { .title { -webkit-line-clamp: 3; line-clamp: 3; } }
+
+/* سلسلة الأيام في صفحة الحساب */
+.streak-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.streak-grid .card { padding: 14px; display: grid; gap: 4px; justify-items: center; text-align: center; }
+.streak-num { font-family: var(--font); font-size: 26px; font-weight: 800; line-height: 1.1; }
+@media (max-width: 520px) { .streak-grid { grid-template-columns: 1fr; } }
+
+/* أزرار التقييم مخفية لحد ما البطاقة تتقلب */
+.summary-actions[hidden] { display: none; }

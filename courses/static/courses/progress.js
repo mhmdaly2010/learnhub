@@ -44,14 +44,23 @@
     const m = document.cookie.match(new RegExp('(?:^|;\\s*)' + name + '=([^;]+)'));
     return m ? decodeURIComponent(m[1]) : '';
   }
-  function syncProgress(key) {
-    if (!uid || !key) return;
+  function postProgress(payload) {
+    if (!uid) return;
     fetch('/api/progress/', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
-      body: JSON.stringify({ key }),
+      body: JSON.stringify(payload),
     }).catch(() => {});
+  }
+  function syncProgress(key, misses) {
+    if (!key) return;
+    postProgress({ key: key, misses: Array.isArray(misses) ? misses : [] });
+  }
+  /* تسجيل التمارين اللي اتجاوبت غلط من غير ما الدرس يتحسب مكتمل */
+  function syncMisses(key, misses) {
+    if (!key || !Array.isArray(misses) || !misses.length) return;
+    postProgress({ key: key, misses: misses, partial: true });
   }
 
   /* ---------- التقدّم ---------- */
@@ -137,7 +146,7 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => t.classList.remove('is-on'), 1800);
   }
-  window.LS = { toast, progressKey: KEY, syncProgress };
+  window.LS = { toast, progressKey: KEY, syncProgress, syncMisses };
 
   /* ---------- الوضع الليلي: انتقال دائري من الزرار ---------- */
   function applyTheme(t) {

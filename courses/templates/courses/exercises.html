@@ -1,0 +1,68 @@
+{% extends "courses/base.html" %}
+{% block title %}{{ ui.exercises_title }} · {{ ui.title_default }}{% endblock %}
+{% block shell %}
+<div class="body">
+  {% include "courses/_tree.html" %}
+  <main class="sheet sheet--page">
+    <div class="lesson-head">
+      <div class="crumb"><a href="{% url 'home' %}">{{ ui.home_crumb }}</a><span>/</span><span>{{ ui.exercises_title }}</span></div>
+      <div class="lesson-head__row">
+        <div class="grow">
+          <h1 class="title">{{ ui.exercises_heading }}</h1>
+          <p class="subtitle">{{ ui.exercises_sub }}</p>
+        </div>
+        <div class="tags">
+          <span class="tag tag--sand">{{ open_ex }} {{ ui.exercises_remaining }}</span>
+          <span class="tag tag--mint">{{ total_ex }} {{ ui.exercises_total }}</span>
+          <a class="tag tag--sand" href="{% url 'review' %}">{{ ui.nav_review }}</a>
+        </div>
+      </div>
+    </div>
+
+    {% if groups %}
+    <section class="profile-block">
+      <h2 class="eyebrow">{{ ui.exercises_weak }}</h2>
+      <p class="muted-copy">{{ ui.exercises_weak_sub }}</p>
+      {% if weak %}
+      <div class="lessons" style="margin-top:10px">
+        {% for w in weak %}
+        <a class="lesson-row" href="{{ w.url }}">
+          <span class="num" dir="ltr">×{{ w.misses }}</span>
+          <span class="t"><b>{{ w.title }}</b><small>{{ w.lesson }} · {{ w.course }} · {{ w.kind }}</small></span>
+          <span class="go">{{ ui.start_cta }} <span aria-hidden="true">{{ ui.start_arrow }}</span></span>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="muted-copy" style="margin-top:10px">{{ ui.exercises_weak_empty }}</p>
+      {% endif %}
+    </section>
+
+    {% for g in groups %}
+    <section class="card profile-panel" style="margin-bottom:14px">
+      <div class="meta-row" style="margin-top:0">
+        <b>{{ g.name }}</b>
+        <span class="muted-copy">{{ g.section }} · {{ g.count }}</span>
+      </div>
+      <div class="lessons" style="margin-top:10px">
+        {% for r in g.rows %}
+        <a class="lesson-row{% if r.done %} done{% endif %}" href="{{ r.start_url }}">
+          <span class="num">{% if r.done %}✓{% else %}<span dir="ltr">{{ r.count }}</span>{% endif %}</span>
+          <span class="t"><b>{{ r.title }}</b><small>{{ r.kinds }}</small></span>
+          <span class="go">{% if r.done %}{{ ui.exercises_done_tag }}{% else %}{{ ui.exercises_open_btn }} <span aria-hidden="true">{{ ui.start_arrow }}</span>{% endif %}</span>
+        </a>
+        {% endfor %}
+      </div>
+    </section>
+    {% endfor %}
+    {% else %}
+    <div class="card" style="padding:18px">
+      <b>{{ ui.exercises_none }}</b>
+      <p class="muted-copy" style="margin:6px 0 0">{{ ui.exercises_none_sub }}</p>
+    </div>
+    {% endif %}
+
+    <div class="foot">{{ ui.home_foot }}</div>
+  </main>
+</div>
+{% endblock %}

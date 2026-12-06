@@ -196,6 +196,8 @@
     return true;
   }
   const exDoneCount = () => RULE.exerciseDone(L.answered, steps);
+  /* أرقام التمارين اللي اتجربت وغلطت — بتروح للسيرفر تظهر في «نقاط ضعفك» */
+  const missedIndexes = () => Object.keys(L.tried || {}).filter((k) => L.tried[k]).map(Number);
   const exercisesDone = () => RULE.isComplete(exercises, exDoneCount());
 
   /* ---------- شريط الخطوات ---------- */
@@ -636,7 +638,7 @@
       store[D.key] = { done: 1, at: cur.at || Date.now(), ex: ex };
       persist();
       window.dispatchEvent(new CustomEvent('ls:progress'));
-      if (window.LS && window.LS.syncProgress) window.LS.syncProgress(D.key);
+      if (window.LS && window.LS.syncProgress) window.LS.syncProgress(D.key, missedIndexes());
       return;
     }
     // وصل لآخر الدرس من غير ما يخلص التمارين: حالة منفصلة، مش مكتمل
@@ -644,6 +646,7 @@
       store[D.key] = { skip: 1, ex: ex, at: cur.at || Date.now() };
       persist();
       window.dispatchEvent(new CustomEvent('ls:progress'));
+      if (window.LS && window.LS.syncMisses) window.LS.syncMisses(D.key, missedIndexes());
     }
   }
 

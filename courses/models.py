@@ -10,10 +10,13 @@ flashcards (بطاقات بتتقلب) / gap (إكمال فراغ) / match (تو
 كل كورس بيختار شكل المسرح: «رسم متحرك» للبرمجة والتقنية، أو «مسرح تفاعلي» للغات.
 الملفات القديمة اللي مش محدّدة شكل المسرح بتفضل على الرسم المتحرك زي ما هي.
 """
+from datetime import timedelta
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.urls import reverse
+from django.utils import timezone
 
 
 def pick_lang(obj, field, lang="ar"):
@@ -533,6 +536,155 @@ class LessonProgress(models.Model):
 
     def __str__(self):
         return f"{self.user} — {self.lesson}"
+
+
+class DailyActivity(models.Model):
+    """يوم نشاط واحد لكل مستخدم: بيتحدّث لما يفتح درس، يخلّص درس، أو يراجع بطاقة."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="المستخدم", on_delete=models.CASCADE, related_name="daily_activity")
+    day = models.DateField("اليوم")
+    opened = models.PositiveIntegerField("دروس اتفتحت", default=0)
+    completed = models.PositiveIntegerField("دروس اكتملت", default=0)
+    reviews = models.PositiveIntegerField("بطاقات اتراجعت", default=0)
+
+    class Meta:
+        ordering = ["-day"]
+        verbose_name = "نشاط يومي"
+        verbose_name_plural = "النشاط اليومي"
+        constraints = [models.UniqueConstraint(fields=["user", "day"], name="uniq_user_day_activity")]
+
+    def __str__(self):
+        return f"{self.user} — {self.day}"
+
+
+def touch_activity(user, opened=0, completed=0, reviews=0, day=None):
+    """يسجّل نشاط المستخدم في يوم معيّن (اليوم افتراضياً). آمن للتكرار."""
+    if user is None or not getattr(user, "is_authenticated", False):
+        return None
+    day = day or timezone.localdate()
+    row, _ = DailyActivity.objects.get_or_create(user=user, day=day)
+    if opened or completed or reviews:
+        DailyActivity.objects.filter(pk=row.pk).update(
+            opened=models.F("opened") + opened,
+            completed=models.F("completed") + completed,
+            reviews=models.F("reviews") + reviews,
+        )
+        row.refresh_from_db()
+    return row
+
+
+def streak_stats(user, day=None, review_goal=10):
+    """أيام النشاط، السلسلة الحالية وأطول سلسلة، وحالة هدف اليوم.
+
+    السلسلة بتتحسب من الأيام اللي فيها نشاط (فتح درس، إكمال درس، أو مراجعة بطاقات).
+    اليوم بيتحسب لو فيه نشاط؛ لو مفيش، السلسلة بتتحسب من إمبارح عشان ما تنكسرش
+    قبل ما اليوم يخلص.
+    """
+    day = day or timezone.localdate()
+    days = sorted(set(DailyActivity.objects.filter(user=user).values_list("day", flat=True)))
+    dayset = set(days)
+    current = 0
+    cursor = day if day in dayset else day - timedelta(days=1)
+    while cursor in dayset:
+        current += 1
+        cursor -= timedelta(days=1)
+    longest = 0
+    run = 0
+    prev = None
+    for d in days:
+        run = run + 1 if prev is not None and (d - prev).days == 1 else 1
+        longest = max(longest, run)
+        prev = d
+    today = DailyActivity.objects.filter(user=user, day=day).first()
+    done_today = today.completed if today else 0
+    reviews_today = today.reviews if today else 0
+    units = done_today + (reviews_today / review_goal if review_goal else 0)
+    pct = max(0, min(100, int(round(units * 100))))
+    return {
+        "days": len(days),
+        "current": current,
+        "longest": max(longest, current),
+        "active_today": day in dayset,
+        "completed_today": done_today,
+        "reviews_today": reviews_today,
+        "review_goal": review_goal,
+        "goal_pct": pct,
+        "goal_met": pct >= 100,
+    }
+
+
+class ExerciseMiss(models.Model):
+    """تمرين جاوب عليه المستخدم غلط — ده اللي بيبني قائمة «نقاط ضعفك»."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="المستخدم", on_delete=models.CASCADE, related_name="exercise_misses")
+    step = models.ForeignKey("Step", verbose_name="التمرين", on_delete=models.CASCADE, related_name="misses")
+    misses = models.PositiveIntegerField("عدد مرات الغلط", default=1)
+    last_at = models.DateTimeField("آخر مرة", auto_now=True)
+
+    class Meta:
+        ordering = ["-last_at"]
+        verbose_name = "غلطة تمرين"
+        verbose_name_plural = "غلطات التمارين"
+        constraints = [models.UniqueConstraint(fields=["user", "step"], name="uniq_user_step_miss")]
+
+    def __str__(self):
+        return f"{self.user} — {self.step}"
+
+
+class ReviewCard(models.Model):
+    """حالة تكرار متباعد لبطاقة واحدة (بطاقة جوّه خطوة «بطاقات بتتقلب»)."""
+    GRADES = ("again", "hard", "good", "easy")
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="المستخدم", on_delete=models.CASCADE, related_name="review_cards")
+    step = models.ForeignKey("Step", verbose_name="الخطوة", on_delete=models.CASCADE, related_name="review_cards")
+    card_index = models.PositiveSmallIntegerField("رقم البطاقة في الخطوة", default=0)
+    ease = models.FloatField("معامل السهولة", default=2.5)
+    interval_days = models.PositiveIntegerField("الفاصل بالأيام", default=0)
+    reps = models.PositiveIntegerField("عدد المراجعات", default=0)
+    lapses = models.PositiveIntegerField("عدد النسيان", default=0)
+    due = models.DateField("مستحقة في", default=timezone.localdate)
+    last_at = models.DateTimeField("آخر مراجعة", null=True, blank=True)
+
+    class Meta:
+        ordering = ["due", "id"]
+        verbose_name = "بطاقة مراجعة"
+        verbose_name_plural = "بطاقات المراجعة"
+        constraints = [models.UniqueConstraint(fields=["user", "step", "card_index"], name="uniq_user_card_review")]
+
+    def __str__(self):
+        return f"{self.user} — {self.step_id}:{self.card_index}"
+
+    def schedule(self, grade, day=None):
+        """SM-2 مبسّط: again / hard / good / easy. بيرجّع نفس البطاقة بعد التحديث."""
+        day = day or timezone.localdate()
+        g = {"again": 0, "hard": 1, "good": 2, "easy": 3}.get((grade or "").strip().lower(), 2)
+        if g == 0:
+            self.lapses += 1
+            self.reps = 0
+            self.interval_days = 0
+            self.ease = max(1.3, round(self.ease - 0.2, 2))
+            self.due = day
+        else:
+            if g == 1:
+                nxt = max(1, int(round((self.interval_days or 1) * 1.2)))
+                self.ease = max(1.3, round(self.ease - 0.15, 2))
+            elif g == 2:
+                if self.reps == 0:
+                    nxt = 1
+                elif self.reps == 1:
+                    nxt = 3
+                else:
+                    nxt = int(round(max(1, self.interval_days) * self.ease))
+            else:
+                if self.reps == 0:
+                    nxt = 3
+                else:
+                    nxt = int(round(max(1, self.interval_days) * self.ease * 1.3))
+                self.ease = min(3.2, round(self.ease + 0.15, 2))
+            nxt = max(1, min(nxt, 365))
+            self.interval_days = nxt
+            self.reps += 1
+            self.due = day + timedelta(days=nxt)
+        self.last_at = timezone.now()
+        return self
 
 
 def accessible_courses(user):

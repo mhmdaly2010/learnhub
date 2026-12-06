@@ -1,0 +1,77 @@
+{% extends "courses/base.html" %}
+{% load static %}
+{% block title %}{{ ui.review_title }} · {{ ui.title_default }}{% endblock %}
+{% block shell %}
+<div class="body">
+  {% include "courses/_tree.html" %}
+  <main class="sheet sheet--page">
+    <div class="lesson-head">
+      <div class="crumb"><a href="{% url 'home' %}">{{ ui.home_crumb }}</a><span>/</span><a href="{% url 'exercises' %}">{{ ui.exercises_title }}</a><span>/</span><span>{{ ui.review_title }}</span></div>
+      <div class="lesson-head__row">
+        <div class="grow">
+          <h1 class="title">{{ ui.review_heading }}</h1>
+          <p class="subtitle">{{ ui.review_sub }}</p>
+        </div>
+        <div class="tags">
+          <span class="tag tag--sand">{{ due_total }} {{ ui.review_due }}</span>
+          <span class="tag tag--mint">{{ new_total }} {{ ui.review_new }}</span>
+        </div>
+      </div>
+    </div>
+
+    <section class="card profile-panel" id="review-box"
+             data-total="{{ queue|length }}"
+             data-counter="{{ ui.review_counter }}"
+             data-done="{{ ui.review_done }}"
+             data-done-sub="{{ ui.review_done_sub }}"
+             data-new="{{ ui.review_new }}"
+             data-due="{{ ui.review_due }}">
+      {% if queue %}
+      <div class="meta-row" style="margin-top:0">
+        <span class="eyebrow" id="review-count" dir="ltr"></span>
+        <span class="muted-copy" id="review-lesson"></span>
+      </div>
+      <div class="flipcard" id="review-card" role="button" tabindex="0" aria-label="{{ ui.review_flip }}">
+        <div class="flipcard__face flipcard__front">
+          <span class="flipcard__tag" id="review-tag"></span>
+          <span class="flipcard__word" id="review-front"></span>
+          <span class="flipcard__hint" id="review-hint"></span>
+        </div>
+        <div class="flipcard__face flipcard__back">
+          <span class="flipcard__tag">{{ ui.review_show_answer }}</span>
+          <span class="flipcard__word" id="review-back"></span>
+          <span class="flipcard__hint" id="review-course"></span>
+        </div>
+      </div>
+      <div class="summary-actions" id="review-actions" hidden>
+        <button class="btn btn--ghost" type="button" data-grade="again">{{ ui.review_grade_again }}</button>
+        <button class="btn btn--ghost" type="button" data-grade="hard">{{ ui.review_grade_hard }}</button>
+        <button class="btn btn--green" type="button" data-grade="good">{{ ui.review_grade_good }}</button>
+        <button class="btn" type="button" data-grade="easy">{{ ui.review_grade_easy }}</button>
+      </div>
+      <div class="meta-row" style="margin-top:12px">
+        <a class="link" id="review-open" href="#">{{ ui.review_open_lesson }}</a>
+        <span class="muted-copy" id="review-status"></span>
+      </div>
+      {% else %}
+        {% if cards_total %}
+        <b>{{ ui.review_empty }}</b>
+        <p class="muted-copy" style="margin:6px 0 0">{{ ui.review_empty_sub }}</p>
+        {% else %}
+        <b>{{ ui.review_none }}</b>
+        <p class="muted-copy" style="margin:6px 0 0">{{ ui.review_none_sub }}</p>
+        {% endif %}
+      {% endif %}
+    </section>
+
+    <div class="grid" style="padding-top:4px">
+      <div class="card"><div class="meta-row" style="margin-top:0"><b>{{ learned }}</b><span class="muted-copy">{{ ui.review_learned }}</span></div></div>
+      <div class="card"><div class="meta-row" style="margin-top:0"><b>{{ cards_total }}</b><span class="muted-copy">{{ ui.review_total }}</span></div></div>
+    </div>
+
+    <div class="foot">{{ ui.home_foot }}</div>
+  </main>
+</div>
+{{ queue|json_script:"review-queue" }}
+{% endblock %}
+{% block scripts %}<script src="{% static 'courses/review.js' %}"></script>{% endblock %}

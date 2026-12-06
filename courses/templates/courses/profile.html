@@ -35,6 +35,36 @@
         </div>
       </section>
 
+      <section class="profile-block">
+        <h2 class="eyebrow">{{ ui.streak_title }}</h2>
+        <div class="streak-grid">
+          <div class="card">
+            <b class="streak-num" dir="ltr">{{ streak.current }}</b>
+            <span class="muted-copy">{{ ui.streak_current }}</span>
+          </div>
+          <div class="card">
+            <b class="streak-num" dir="ltr">{{ streak.longest }}</b>
+            <span class="muted-copy">{{ ui.streak_longest }}</span>
+          </div>
+          <div class="card">
+            <b class="streak-num" dir="ltr">{{ streak.days }}</b>
+            <span class="muted-copy">{{ ui.streak_days }}</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="meta-row" style="margin-top:0">
+            <span class="muted-copy">{{ ui.streak_goal }}</span>
+            <span class="pct" dir="ltr">{{ streak.goal_pct }}%</span>
+          </div>
+          <div class="bar"><i style="width:{{ streak.goal_pct }}%"></i></div>
+          <div class="meta-row">
+            <span class="muted-copy" dir="ltr">{{ streak.completed_today }} / 1 · {{ streak.reviews_today }} / {{ streak.review_goal }}</span>
+            {% if streak.goal_met %}<span class="tag tag--mint">{{ ui.streak_goal_met }}</span>{% endif %}
+          </div>
+          {% if not streak.days %}<p class="muted-copy" style="margin:8px 0 0">{{ ui.streak_empty }}</p>{% endif %}
+        </div>
+      </section>
+
       <div class="profile-split">
         <section class="card profile-panel">
           <h2 class="eyebrow">{{ ui.profile_recent }}</h2>

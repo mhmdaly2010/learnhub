@@ -49,4 +49,5 @@ urlpatterns = router.urls + [
     path("search/", views.search, name="api-search"),
     path("search-index/", views.search_index, name="api-search-index"),
     path("progress/", views.user_progress, name="api-progress"),
+    path("review/", views.review_grade, name="api-review"),
 ]

@@ -1,0 +1,51 @@
+{% extends "courses/base.html" %}
+{% block title %}{{ ui.summaries_title }} · {{ ui.title_default }}{% endblock %}
+{% block shell %}
+<div class="body">
+  {% include "courses/_tree.html" %}
+  <main class="sheet sheet--page">
+    <div class="lesson-head">
+      <div class="crumb"><a href="{% url 'home' %}">{{ ui.home_crumb }}</a><span>/</span><span>{{ ui.summaries_title }}</span></div>
+      <div class="lesson-head__row">
+        <div class="grow">
+          <h1 class="title">{{ ui.summaries_heading }}</h1>
+          <p class="subtitle">{{ ui.summaries_sub }}</p>
+        </div>
+        <div class="tags">
+          <span class="tag tag--sand">{{ total }} {{ ui.summaries_total }}</span>
+        </div>
+      </div>
+    </div>
+
+    {% if groups %}
+    {% for g in groups %}
+    <section class="card profile-panel" style="margin-bottom:14px">
+      <div class="meta-row" style="margin-top:0">
+        <b>{{ g.name }}</b>
+        <span class="muted-copy">{{ g.section }} · {{ g.count }}</span>
+      </div>
+      {% if g.fallback %}
+      <p class="muted-copy" style="margin:6px 0 0">{{ ui.summaries_fallback }}</p>
+      {% endif %}
+      <div class="lessons" style="margin-top:10px">
+        {% for it in g.items %}
+        <a class="lesson-row" href="{{ it.url }}">
+          <span class="num"><svg class="i" width="15" height="15"><use href="#i-list"/></svg></span>
+          <span class="t"><b>{{ it.title }}</b><small>{{ it.lesson }}{% if it.text %} · {{ it.text }}{% endif %}</small></span>
+          <span class="go">{{ ui.summaries_open }} <span aria-hidden="true">{{ ui.start_arrow }}</span></span>
+        </a>
+        {% endfor %}
+      </div>
+    </section>
+    {% endfor %}
+    {% else %}
+    <div class="card" style="padding:18px">
+      <b>{{ ui.summaries_none }}</b>
+      <p class="muted-copy" style="margin:6px 0 0">{{ ui.summaries_none_sub }}</p>
+    </div>
+    {% endif %}
+
+    <div class="foot">{{ ui.home_foot }}</div>
+  </main>
+</div>
+{% endblock %}
